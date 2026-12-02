@@ -16,6 +16,8 @@ A system that maps how work actually gets done across an organization (HR, Finan
 
 ## Where things stand
 
+Version **0.6.0**. What each version added, and what has and has not been run, is in [[Version History]].
+
 - [x] Brief written: [[Original Brief]]
 - [x] Brief deepened into a build prompt: [[Deepened Prompt]]
 - [x] First screen mockups: [[Screens]]
@@ -40,7 +42,7 @@ A system that maps how work actually gets done across an organization (HR, Finan
 | Validation | [[Definition of Done]] |
 | Pilot | [[Pilot Process]] |
 | Build | [[First Build]], [[Pilot Readiness]], [[Smarter Feed]], [[AI Layer]], [[Validation and Reports]], [[Pilot Hardening]] |
-| Log | [[Decisions]], [[Open Questions]] |
+| Log | [[Decisions]], [[Open Questions]], [[Version History]] |
 
 ## How the pieces fit
 

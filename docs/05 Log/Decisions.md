@@ -12,6 +12,8 @@ Newest first. Each entry: what was decided, and why.
 
 ## 2026-12-01
 
+- **Versions are 0.x until a pilot has been run**, one step per build phase; 1.0.0 is reserved for a version that has passed the five checks in a real pilot. Today's build is 0.6.0. See [[Version History]].
+
 - **Sixth phase: pilot hardening.** Named administrators, a change log, updating an import, undoing a merge, one person's data, and an HTTPS setup. See [[Pilot Hardening]].
 - **The main administrator token is now the owner's.** Other administrators get their own token; only the owner adds or removes them.
 - **Every administrator change is logged**, with who and what, and never a token or link.

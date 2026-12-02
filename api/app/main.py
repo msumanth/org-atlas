@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import ai, analysis, assist, assumptions, audit, auth, cards, privacy, report, validation
+from . import __version__, ai, analysis, assist, assumptions, audit, auth, cards, privacy, report, validation
 from .db import get_session
 from .migrate import migrate
 from .graph import Graph
@@ -28,7 +28,7 @@ async def lifespan(_: FastAPI):
 
 # Served on the same origin as the web app (nginx in Docker, the Vite proxy in
 # development), so no cross-origin access is enabled.
-app = FastAPI(title="Org Atlas API", lifespan=lifespan)
+app = FastAPI(title="Org Atlas API", version=__version__, lifespan=lifespan)
 
 
 # --- session ------------------------------------------------------------------

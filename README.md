@@ -2,7 +2,7 @@
 
 A system that maps how work actually gets done across an organization into a knowledge graph, then uses that graph to say what AI can automate, at what cost, and at what risk.
 
-**Status:** built for a first pilot, not yet piloted. It runs end to end on invented sample data, and can import a real process from CSV exports. Every cost and risk figure rests on assumptions that start as placeholders (editable in the app), and nothing has been tried in a real organization.
+**Version 0.6.0.** Built for a first pilot, not yet piloted. It runs end to end on invented sample data, and can import a real process from CSV exports. Every cost and risk figure rests on assumptions that start as placeholders (editable in the app), and nothing has been tried in a real organization.
 
 ## How it works
 
@@ -101,6 +101,7 @@ docker compose run --rm -e DATABASE_URL=postgresql+psycopg://orgatlas:orgatlas@d
 | `scripts` | `dev.sh`, which starts everything without Docker |
 | `docker-compose.yml` | The three containers: database, API, web app |
 | `docker-compose.https.yml`, `deploy` | The HTTPS setup: a Caddy proxy in front, used on top of the main file |
+| `CHANGELOG.md` | What each version added |
 | `docs` | Design notes. An [Obsidian](https://obsidian.md) vault: open the `docs` folder as a vault and start at `Home` |
 
 ## Data

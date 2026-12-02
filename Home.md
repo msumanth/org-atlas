@@ -1,0 +1,52 @@
+---
+title: Org Atlas
+tags:
+  - org-atlas
+  - moc
+status: design
+created: 2026-12-01
+---
+
+# Org Atlas
+
+A system that maps how work actually gets done across an organization (HR, Finance, Sales, Engineering and so on) into a knowledge graph, then uses that graph to say what AI can automate, at what cost, and at what risk.
+
+> [!abstract] Goal
+> Run the organization with fewer people by automating work with AI. The first step is understanding the work: how departments and systems connect, what each task needs, and who is involved.
+
+## Where things stand
+
+- [x] Brief written: [[Original Brief]]
+- [x] Brief deepened into a build prompt: [[Deepened Prompt]]
+- [ ] Pick the pilot process: [[Pilot Process]]
+- [ ] Lock the graph schema: [[Graph Model]]
+- [ ] Prototype the question feed: [[Question Feed]]
+- [ ] Collect seed records for the pilot: [[Seed Data]]
+
+## Map of the vault
+
+| Area | Notes |
+| --- | --- |
+| Brief | [[Original Brief]], [[Deepened Prompt]] |
+| Design | [[Graph Model]], [[Question Feed]], [[Seed Data]] |
+| Analysis | [[Automation Scoring]], [[Cost Model]], [[Risk and Blast Radius]], [[1-3-1 Candidate Template]] |
+| Validation | [[Definition of Done]] |
+| Pilot | [[Pilot Process]] |
+| Log | [[Decisions]], [[Open Questions]] |
+
+## How the pieces fit
+
+```mermaid
+graph LR
+    A[Seed records] --> B[Knowledge graph]
+    C[Question feed] --> B
+    B --> C
+    B --> D[Automation scoring]
+    D --> E[Cost model]
+    D --> F[Risk and blast radius]
+    E --> G[1-3-1 recommendation]
+    F --> G
+    G --> H[Shadow pilot]
+```
+
+Records seed the graph. The feed confirms and fills gaps, and the graph decides which question to ask next. Scoring, cost and risk are all computed per task and rolled up to roles.

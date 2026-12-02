@@ -13,15 +13,26 @@ A system that maps how work actually gets done across an organization into a kno
 
 ## Run it
 
-You need Python 3.11+, Node 20+, and PostgreSQL 16 (Docker is the easy way).
+You need Python 3.11+, Node 20+, and a PostgreSQL 16 server (for example `brew install postgresql@16` on a Mac, or Docker).
+
+The quick way, from the repository root:
 
 ```bash
-# 1. Database
+bash scripts/dev.sh --demo
+```
+
+It creates the sample database if needed, installs dependencies, loads the sample records, and starts the API on port 8000 and the web app on port 5173. `--demo` also answers the feed for every sample person except Daniel, so the result pages are filled in and his feed is left for you. Use `--fresh` for the sample with no answers at all, or no flag to keep what is already in the database. Ctrl+C stops it.
+
+Step by step instead:
+
+```bash
+# 1. Database (skip if you already run PostgreSQL; create a login and database
+#    both called "orgatlas", password "orgatlas")
 docker compose up -d
 
 # 2. API, on http://localhost:8000
 cd api
-python -m venv .venv && source .venv/bin/activate
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python -m app.seed_import        # wipes the database and loads the sample records
 python -m app.demo_answers       # optional: answers the feed for every sample person
@@ -40,8 +51,6 @@ Then open:
 | Question feed | http://localhost:5173/feed (add `?person=olga` to answer as someone else) |
 | Process map | http://localhost:5173/map |
 | Automation candidates | http://localhost:5173/candidates |
-
-Skip `demo_answers` if you want to answer the feed yourself and watch the other pages fill in.
 
 The API reads `DATABASE_URL` (default `postgresql+psycopg://orgatlas:orgatlas@localhost:5432/orgatlas`).
 
@@ -63,6 +72,7 @@ DATABASE_URL=postgresql+psycopg://orgatlas:orgatlas@localhost:5432/orgatlas_test
 | `api/seed/sample` | Invented procure-to-pay records used as the sample |
 | `api/tests` | Tests, run against PostgreSQL |
 | `web` | React app: feed, process map, candidates, 1-3-1 page |
+| `scripts` | `dev.sh`, which starts everything locally |
 | `docs` | Design notes. An [Obsidian](https://obsidian.md) vault: open the `docs` folder as a vault and start at `Home` |
 
 ## Data

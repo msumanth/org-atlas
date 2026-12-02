@@ -5,8 +5,11 @@ one card at a time. The answers are invented, like the rest of the sample.
 It leaves three things deliberately unfinished so each handoff status shows
 up: one confirmed, one disputed, one waiting on the other side.
 
-    python -m app.demo_answers
+    python -m app.demo_answers                # everyone answers
+    python -m app.demo_answers --leave dan    # everyone except Daniel, so his feed is yours to answer
 """
+import sys
+
 from sqlalchemy import select
 
 from . import cards
@@ -65,6 +68,7 @@ def choose(person: Person, card: cards.Card, names: dict[str, str]):
 
 
 def main() -> None:
+    leave = set(sys.argv[sys.argv.index("--leave") + 1:]) if "--leave" in sys.argv else set()
     with SessionLocal() as session:
         from .graph import Graph
 
@@ -72,6 +76,8 @@ def main() -> None:
         # Two passes, so confirmation cards raised by later people reach earlier ones.
         for _ in range(2):
             for person in session.scalars(select(Person).order_by(Person.id)).all():
+                if person.id in leave:
+                    continue
                 answered = 0
                 while (card := cards.next_card(session, person)) is not None:
                     value = choose(person, card, names)

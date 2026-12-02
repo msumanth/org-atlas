@@ -1,19 +1,34 @@
 import { Navigate, NavLink, Outlet, Route, Routes } from "react-router-dom";
+import AdminLogin from "./pages/AdminLogin";
+import AssumptionsPage from "./pages/Assumptions";
 import CandidateDetail from "./pages/CandidateDetail";
 import Candidates from "./pages/Candidates";
 import Feed from "./pages/Feed";
+import ImportPage from "./pages/Import";
+import Join from "./pages/Join";
+import Landing from "./pages/Landing";
+import People from "./pages/People";
 import ProcessMap from "./pages/ProcessMap";
+import { useSession } from "./session";
 
 function Shell() {
+  const { me, signOut } = useSession();
+  if (!me) return <p className="muted pad-page">Loading</p>;
+  if (me.kind !== "admin") return <Navigate to="/admin" replace />;
   return (
     <div className="shell">
       <nav className="side" aria-label="Sections">
         <span className="brand">Org Atlas</span>
+        <span className="side-label">{me.process.name}</span>
         <NavLink to="/map">Process map</NavLink>
         <NavLink to="/candidates">Automation candidates</NavLink>
-        <NavLink to="/feed" className="side-foot">
-          Answer questions
-        </NavLink>
+        <span className="side-label">Set up</span>
+        <NavLink to="/people">People and links</NavLink>
+        <NavLink to="/import">Import records</NavLink>
+        <NavLink to="/assumptions">Assumptions</NavLink>
+        <button type="button" className="side-foot" onClick={() => void signOut()}>
+          Sign out
+        </button>
       </nav>
       <main className="content">
         <Outlet />
@@ -22,16 +37,30 @@ function Shell() {
   );
 }
 
+function Home() {
+  const { me } = useSession();
+  if (!me) return <p className="muted pad-page">Loading</p>;
+  if (me.kind === "admin") return <Navigate to="/map" replace />;
+  if (me.kind === "person") return <Navigate to="/feed" replace />;
+  return <Landing />;
+}
+
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/feed" replace />} />
+      <Route path="/" element={<Home />} />
+      <Route path="/join/:token" element={<Join />} />
       <Route path="/feed" element={<Feed />} />
+      <Route path="/admin" element={<AdminLogin />} />
       <Route element={<Shell />}>
         <Route path="/map" element={<ProcessMap />} />
         <Route path="/candidates" element={<Candidates />} />
         <Route path="/candidates/:taskId" element={<CandidateDetail />} />
+        <Route path="/people" element={<People />} />
+        <Route path="/import" element={<ImportPage />} />
+        <Route path="/assumptions" element={<AssumptionsPage />} />
       </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

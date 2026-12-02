@@ -15,6 +15,7 @@ MODE="${1:-}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DB_HOST="${ORG_ATLAS_DB_HOST:-localhost}"
 DB_PORT="${ORG_ATLAS_DB_PORT:-5432}"
+export ORG_ATLAS_ADMIN_TOKEN="${ORG_ATLAS_ADMIN_TOKEN:-local-admin}"
 export DATABASE_URL="${DATABASE_URL:-postgresql+psycopg://orgatlas:orgatlas@${DB_HOST}:${DB_PORT}/orgatlas}"
 
 say() { printf '\n== %s\n' "$1"; }
@@ -81,9 +82,8 @@ cd "$ROOT/web"
 cat <<EOF
 
 Org Atlas is starting.
-  Feed:        http://localhost:5173/feed
-  Process map: http://localhost:5173/map
-  Candidates:  http://localhost:5173/candidates
+  Open http://localhost:5173/admin and sign in with the administrator token: $ORG_ATLAS_ADMIN_TOKEN
+  Then create a personal link on "People and links" to try the feed as that person.
 Press Ctrl+C to stop.
 
 EOF

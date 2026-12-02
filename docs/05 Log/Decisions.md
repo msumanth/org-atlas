@@ -12,6 +12,11 @@ Newest first. Each entry: what was decided, and why.
 
 ## 2026-12-01
 
+- **Second phase: pilot readiness.** Sign-in, importing real records, editable assumptions. See [[Pilot Readiness]].
+- **Respondents sign in with a personal link, no password.** Enough for a small pilot. Single sign-on is left for a wider rollout.
+- **Result pages are for administrators only, for now.** Respondents see their own feed and nothing else. A working default, still listed in [[Open Questions]].
+- **People are shown a notice before their first question**, and again if it changes. The tool provides the mechanism; the organization writes the words.
+- **An import replaces everything and is all-or-nothing.** Simpler and safer than merging; the cost is that a corrected file loses collected answers.
 - **First build is a thin slice of everything**: record import, feed, and result views together, on sample data. See [[First Build]].
 - **Stack: Python (FastAPI) for the API, React with TypeScript for the web app.**
 - **Graph is stored in PostgreSQL** as node and edge tables for now. It can move to a graph database later if blast-radius queries need it.

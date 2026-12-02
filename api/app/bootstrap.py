@@ -40,7 +40,23 @@ def main() -> None:
     mode = os.environ.get("ORG_ATLAS_SAMPLE", "demo")
     if mode not in ("demo", "fresh", "none"):
         sys.exit(f"ORG_ATLAS_SAMPLE must be demo, fresh or none, not {mode!r}.")
+    if not os.environ.get("ORG_ATLAS_ADMIN_TOKEN"):
+        print("WARNING: ORG_ATLAS_ADMIN_TOKEN is not set, so nobody can sign in as an administrator.")
+    elif os.environ["ORG_ATLAS_ADMIN_TOKEN"] == "local-admin":
+        print("WARNING: using the default administrator token 'local-admin'. Fine on your own machine, "
+              "not anywhere other people can reach.")
     if not empty:
+        from .settings import get_setting, set_setting
+
+        with SessionLocal() as session:
+            # Data loaded before process names existed can only be the sample.
+            if get_setting(session, "process") is None:
+                from .seed_import import SAMPLE_NOTICE, SAMPLE_PROCESS
+
+                set_setting(session, "process", {"name": SAMPLE_PROCESS, "sample": True})
+                if not get_setting(session, "notice"):
+                    set_setting(session, "notice", SAMPLE_NOTICE)
+                session.commit()
         print("Database already has data; leaving it as it is.")
         return
     if mode == "none":

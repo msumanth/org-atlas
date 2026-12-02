@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type CandidatesData, type TaskAnalysis } from "../api";
+import { useSession } from "../session";
 
 const SAVING = {
   none: { style: "flag-plain", text: () => "Nothing freed" },
@@ -9,6 +10,7 @@ const SAVING = {
 };
 
 export default function Candidates() {
+  const { me } = useSession();
   const [data, setData] = useState<CandidatesData | null>(null);
   const [error, setError] = useState("");
 
@@ -23,13 +25,13 @@ export default function Candidates() {
     <>
       <header className="page-head">
         <div>
-          <span className="muted small">Procure to pay</span>
+          <span className="muted small">{me?.process.name}</span>
           <h1>Automation candidates</h1>
           <p className="muted lede">
             Scored per task, not per person. Hours freed only become a saving when the work left over has an owner.
           </p>
         </div>
-        <span className="chip chip-orange">Sample data</span>
+        {me?.process.sample && <span className="chip chip-orange">Sample data</span>}
       </header>
 
       <div className="tiles">

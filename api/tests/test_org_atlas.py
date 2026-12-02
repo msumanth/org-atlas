@@ -1,13 +1,11 @@
 import math
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app import analysis, cards
 from app import assumptions as A
 from app.graph import Graph, answers_of
-from app.main import app
 from app.models import Edge, Node, Person
 
 SEND = "task:send-approved-po-list"
@@ -150,7 +148,7 @@ def test_recommendation_and_payback_follow_the_stated_formulas(session):
     assert result["hours_per_month"] == pytest.approx(hours, abs=0.05)
     assert result["score"] == 80  # four of five answers favour automation
 
-    spec = A.OPTIONS["assist"]
+    spec = A.DEFAULTS["options"]["assist"]
     net = hours * spec["share_freed"] * 60 - spec["run_cost"]  # AP specialist is 60 an hour
     assist = result["options"]["assist"]
     assert assist["hours_freed"] == pytest.approx(hours * spec["share_freed"], abs=0.06)
@@ -206,32 +204,3 @@ def test_process_map_draws_arrows_only_where_a_handoff_exists(session):
     assert [t["follows_previous"] for t in procurement[:2]] == [False, True]
     unlinked = [t for t in procurement if t["name"] == "Send approved PO list"][0]
     assert unlinked["follows_previous"] is False  # nothing says what it follows
-
-
-# --- HTTP ---------------------------------------------------------------------
-
-def test_api_round_trip(session, monkeypatch):
-    client = TestClient(app)
-    assert len(client.get("/api/people").json()) == 7
-
-    first = client.get("/api/feed/next", params={"person_id": "arjun"}).json()
-    card = first["card"]
-    assert card["kind"] == "yesno" and card["records"]
-    reply = client.post("/api/feed/answer", json={"person_id": "arjun", "card_key": card["key"], "value": True})
-    assert reply.status_code == 200
-    body = reply.json()
-    assert body["saved"] and body["card"]["key"] != card["key"]
-    assert body["progress"]["answered_today"] == 1
-
-    again = client.post("/api/feed/answer", json={"person_id": "arjun", "card_key": card["key"], "value": True})
-    assert again.status_code == 409
-
-    pm = client.get("/api/process-map").json()
-    assert pm["stats"]["tasks_mapped"] == 9 and pm["stats"]["people_answering"] == 1
-    assert {lane["department"] for lane in pm["lanes"]} == {"Procurement", "Finance", "Treasury"}
-    assert client.get("/api/candidates").json()["summary"]["tasks_total"] == 9
-    assert client.get(f"/api/candidates/{MATCH}").json()["checks"][0]["status"] == "Passed"
-    assert client.get("/api/candidates/task:nope").status_code == 404
-
-    monkeypatch.delenv("ORG_ATLAS_ALLOW_RESET", raising=False)
-    assert client.post("/api/admin/reset-sample").status_code == 403

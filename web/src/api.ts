@@ -1,5 +1,3 @@
-export type PersonInfo = { id: string; name: string; role: string; department: string };
-
 export type Card = {
   key: string;
   kind: "yesno" | "select";
@@ -108,25 +106,101 @@ export type ProcessMapData = {
   };
 };
 
+export type Me = {
+  kind: "person" | "admin" | null;
+  name?: string;
+  role?: string;
+  notice_required?: boolean;
+  process: { name: string; sample: boolean };
+};
+
+export type AdminPerson = {
+  id: string;
+  name: string;
+  role: string;
+  department: string | null;
+  answers: number;
+  last_answer: string | null;
+  link_created: string | null;
+  read_notice: boolean;
+};
+export type PeopleData = { people: AdminPerson[]; notice: string; notice_is_placeholder: boolean };
+
+export type OptionAssumptions = { share_freed: number; build_cost: number; run_cost: number };
+export type Assumptions = {
+  options: { full: OptionAssumptions; assist: OptionAssumptions };
+  annual_discount_rate: number;
+  score_leave_below: number;
+  score_full_from: number;
+  risk_full_below: number;
+  daily_target: number;
+};
+export type AssumptionsData = {
+  assumptions: Assumptions;
+  defaults: Assumptions;
+  roles: { id: string; name: string; people: number; hourly_rate: number | null }[];
+  signoff: { name: string; at: string } | null;
+};
+
+export type ImportKind = "org_chart" | "event_log" | "sop_tasks" | "loaded_cost";
+export type ImportFields = Record<ImportKind, { field: string; required: boolean }[]>;
+export type ImportResult = { summary: Record<string, number>; warnings: string[] };
+
+/** An error from the API. `errors` holds one line per problem when the API listed several. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public errors: string[] = [],
+  ) {
+    super(message);
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
   if (!response.ok) {
-    const detail = await response.json().catch(() => null);
-    throw new Error(detail?.detail ?? `Request failed (${response.status})`);
+    const body = await response.json().catch(() => null);
+    const detail = body?.detail;
+    if (detail && typeof detail === "object" && Array.isArray(detail.errors)) {
+      throw new ApiError(detail.errors.join(" "), response.status, detail.errors);
+    }
+    throw new ApiError(typeof detail === "string" ? detail : `Request failed (${response.status})`, response.status);
   }
   return response.json() as Promise<T>;
 }
 
+const json = (method: string, body?: unknown): RequestInit => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: body === undefined ? undefined : JSON.stringify(body),
+});
+
 export const api = {
-  people: () => request<PersonInfo[]>("/api/people"),
-  nextCard: (personId: string) => request<FeedState>(`/api/feed/next?person_id=${encodeURIComponent(personId)}`),
-  answer: (personId: string, cardKey: string, value: boolean | string | null, skip = false) =>
-    request<FeedState>("/api/feed/answer", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ person_id: personId, card_key: cardKey, value, skip }),
-    }),
+  me: () => request<Me>("/api/me"),
+  join: (token: string) => request<{ ok: boolean }>("/api/session/join", json("POST", { token })),
+  adminSignIn: (token: string) => request<{ ok: boolean }>("/api/session/admin", json("POST", { token })),
+  logout: () => request<{ ok: boolean }>("/api/session/logout", json("POST")),
+  notice: () => request<{ text: string; acknowledged: boolean }>("/api/notice"),
+  ackNotice: () => request<{ ok: boolean }>("/api/notice/ack", json("POST")),
+
+  nextCard: () => request<FeedState>("/api/feed/next"),
+  answer: (cardKey: string, value: boolean | string | null, skip = false) =>
+    request<FeedState>("/api/feed/answer", json("POST", { card_key: cardKey, value, skip })),
+
   processMap: () => request<ProcessMapData>("/api/process-map"),
   candidates: () => request<CandidatesData>("/api/candidates"),
   candidate: (taskId: string) => request<CandidateData>(`/api/candidates/${encodeURIComponent(taskId)}`),
+
+  people: () => request<PeopleData>("/api/admin/people"),
+  makeLink: (personId: string) =>
+    request<{ token: string }>(`/api/admin/people/${encodeURIComponent(personId)}/link`, json("POST")),
+  setNotice: (text: string) => request<{ ok: boolean }>("/api/admin/notice", json("PUT", { text })),
+  assumptions: () => request<AssumptionsData>("/api/admin/assumptions"),
+  saveAssumptions: (assumptions: Assumptions, rates: Record<string, number | null>) =>
+    request<AssumptionsData>("/api/admin/assumptions", json("PUT", { assumptions, rates })),
+  signoff: (name: string) => request<AssumptionsData>("/api/admin/assumptions/signoff", json("POST", { name })),
+  importFields: () => request<ImportFields>("/api/admin/import/fields"),
+  importRecords: (form: FormData) => request<ImportResult>("/api/admin/import", { method: "POST", body: form }),
+  loadSample: () => request<ImportResult>("/api/admin/load-sample", json("POST")),
 };

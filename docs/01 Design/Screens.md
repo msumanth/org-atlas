@@ -41,13 +41,14 @@ The three screens share a side menu and link to each other.
 ## Assumptions in the mockups
 
 - **Phone for answering, desktop for reading results.** The feed's platform is not decided; see [[Open Questions]].
-- **Placeholders.** The "My work" and "Me" tabs in the feed and the "Start shadow run" button are drawn but nothing behind them is designed.
+- **Placeholders.** The "My work" and "Me" tabs in the feed and the "Start shadow run" button are drawn but nothing behind them is designed. The built feed leaves them out.
+- **Set-up pages are not in the mockups.** People and links, Import records and Assumptions were built directly; see [[Pilot Readiness]].
 - **Look.** Off-white ground, near-black text, one blue accent, orange for anything that needs attention. No brand or design system exists yet.
 
 ## Not drawn yet
 
 - [ ] What a respondent sees about their own work ("My work")
-- [ ] First-run screen: what people are told about the purpose of the tool
+- [x] First-run screen: what people are told about the purpose of the tool (built, not mocked up; see [[Pilot Readiness]])
 - [ ] The merge card ("Is *AP file* the same as *invoice batch*?")
 - [ ] Pairwise card ("Which takes longer?")
 - [ ] Shadow run results

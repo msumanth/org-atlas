@@ -2,7 +2,7 @@
 
 A system that maps how work actually gets done across an organization into a knowledge graph, then uses that graph to say what AI can automate, at what cost, and at what risk.
 
-**Status:** first build. It runs end to end on invented sample data. Every cost and risk figure it produces rests on placeholder assumptions (see `api/app/assumptions.py`) and nothing has been tried in a real organization.
+**Status:** built for a first pilot, not yet piloted. It runs end to end on invented sample data, and can import a real process from CSV exports. Every cost and risk figure rests on assumptions that start as placeholders (editable in the app), and nothing has been tried in a real organization.
 
 ## How it works
 
@@ -19,16 +19,13 @@ With Docker, from the repository root:
 docker compose up --build
 ```
 
-That starts three containers: PostgreSQL, the API, and the web app. Then open:
+That starts three containers: PostgreSQL, the API, and the web app. Then:
 
-| Page | Address |
-| --- | --- |
-| Question feed | http://localhost:5173/feed (add `?person=dan` to answer as someone else) |
-| Process map | http://localhost:5173/map |
-| Automation candidates | http://localhost:5173/candidates |
-| API docs | http://localhost:8000/docs |
+1. Open http://localhost:5173/admin and sign in with the administrator token. Locally it is `local-admin`.
+2. Look at **Process map** and **Automation candidates**.
+3. On **People and links**, create a link for Daniel and open it in a private window to answer the feed as him.
 
-The first start loads the invented sample and answers the feed for every sample person except Daniel, so the result pages are filled in and his feed is left for you. The database is also reachable from your machine on port 5433 (user, password and database are all `orgatlas`).
+The first start loads the invented sample and answers the feed for every sample person except Daniel, so the result pages are filled in and his feed is left for you. The API's own docs are at http://localhost:8000/docs, and the database is reachable from your machine on port 5433 (user, password and database are all `orgatlas`).
 
 | To | Run |
 | --- | --- |
@@ -39,9 +36,18 @@ The first start loads the invented sample and answers the feed for every sample 
 
 `down -v` deletes the database volume. Without it, your answers are kept between runs.
 
+### Using it with a real team
+
+- **Set your own administrator token**: `ORG_ATLAS_ADMIN_TOKEN=<something long and random> docker compose up --build`. The default is only for your own machine.
+- **Put HTTPS in front** and set `ORG_ATLAS_COOKIE_SECURE=1`. The containers serve plain HTTP; personal links and sign-in cookies must not travel over it on a shared network.
+- **Start empty** with `ORG_ATLAS_SAMPLE=none`, then use **Import records** to load an org chart and an event log or procedures list, mapping your column names to the fields it needs.
+- **Write the notice** on **People and links** before sending any links, and have Finance review and sign off the **Assumptions**.
+
+What is and is not ready for that is listed in `docs/06 Build/Pilot Readiness.md`.
+
 ### Without Docker
 
-You need Python 3.11+, Node 20+ and a local PostgreSQL 16 on port 5432. `bash scripts/dev.sh --demo` creates the sample database, installs dependencies, loads the sample and starts the API (port 8000) and the web app (port 5173, with live reload). `--fresh` loads the sample with no answers; no flag keeps what is in the database.
+You need Python 3.11+, Node 20+ and a local PostgreSQL 16 on port 5432. `bash scripts/dev.sh --demo` creates the sample database, installs dependencies, loads the sample and starts the API (port 8000) and the web app (port 5173, with live reload). Sign in at http://localhost:5173/admin with `local-admin`. `--fresh` loads the sample with no answers; no flag keeps what is in the database.
 
 ## Tests
 
@@ -57,10 +63,10 @@ docker compose run --rm -e DATABASE_URL=postgresql+psycopg://orgatlas:orgatlas@d
 
 | Folder | Contents |
 | --- | --- |
-| `api/app` | FastAPI service: graph tables, record import, card rules, analysis |
+| `api/app` | FastAPI service: graph tables, sign-in, record import, card rules, analysis |
 | `api/seed/sample` | Invented procure-to-pay records used as the sample |
 | `api/tests` | Tests, run against PostgreSQL |
-| `web` | React app: feed, process map, candidates, 1-3-1 page |
+| `web` | React app: feed, process map, candidates, 1-3-1 page, set-up pages |
 | `scripts` | `dev.sh`, which starts everything without Docker |
 | `docker-compose.yml` | The three containers: database, API, web app |
 | `docs` | Design notes. An [Obsidian](https://obsidian.md) vault: open the `docs` folder as a vault and start at `Home` |

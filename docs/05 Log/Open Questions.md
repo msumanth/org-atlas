@@ -29,13 +29,23 @@ Things not yet decided. Move an item to [[Decisions]] when it is settled.
 
 See [[First Build#Simplified or missing]].
 
-- [ ] Who agrees the placeholder numbers in `api/app/assumptions.py` (build cost, run cost, share of hours freed, thresholds)?
-- [ ] How do people sign in, and who may see the result views?
+- [ ] Who agrees the placeholder numbers (build cost, run cost, share of hours freed, thresholds)? They can now be edited and signed off on the Assumptions page.
+- [x] How do people sign in? Personal links for the pilot. See [[Pilot Readiness]].
+- [ ] Who may see the result pages? Administrators only for now. Should respondents see what the system holds about their own work?
 - [ ] How does a task get into the graph when no log and no written procedure lists it?
 - [ ] Should approvals become Decision nodes now, or stay as tasks until the pilot needs them?
 
+## Raised by pilot readiness
+
+See [[Pilot Readiness#Not ready yet]].
+
+- [ ] Named administrator accounts or the organization's single sign-on, and when?
+- [ ] Should a corrected import be able to keep the answers already collected?
+- [ ] How long are answers kept, and how does one person's data get exported or deleted?
+- [ ] Should individual answers be stored against a person at all, or only the combined result?
+
 ## People and data
 
-- [ ] What are respondents told about the purpose of the tool? See [[Question Feed#What respondents are told]].
+- [ ] What are respondents told about the purpose of the tool? The first-run notice now exists to carry it ([[Pilot Readiness#The first-run notice]]); the wording is still to be written. See [[Question Feed#What respondents are told]].
 - [ ] How are identities from event logs stored, and who can see task-level data about a named person? See [[Seed Data#Handling]].
 - [ ] Are there employment, consultation or monitoring rules that apply where the pilot runs? Needs someone qualified to answer.

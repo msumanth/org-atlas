@@ -1,44 +1,61 @@
 """Seed the graph from records before anyone is asked anything.
 
-Reads four files from a folder:
+Four kinds of record, each a list of rows with these fields:
 
-    org_chart.csv     person_id, name, role, department
-    loaded_cost.csv   role, hourly_rate
-    event_log.csv     case_id, activity, user, system, timestamp
-    sop_tasks.csv     task, role, system, frequency
+    org_chart     person_id, name, role, department
+    loaded_cost   role, hourly_rate
+    event_log     case_id, activity, user, system, timestamp
+    sop_tasks     task, role, system, frequency
 
 From the event log it derives tasks, who performs them, which system they
 run in, how often they run, how often a case repeats a step (rework), and
 which task follows which. Tasks done outside any logged system come from
-the SOP list, with no handoffs: the feed has to ask for those.
+the procedures list, with no handoffs: the feed has to ask for those.
+
+Loading replaces the whole graph and every answer. Nothing is deleted until
+the new graph has been built in memory, and it all happens in one
+transaction, so a bad file leaves the existing data alone.
 
     python -m app.seed_import            # reset the database, load the sample
 """
 import csv
+import hashlib
 import re
 from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from .db import Base, SessionLocal, engine
-from .models import Edge, Node, Person
+from .models import Acknowledgement, Answer, Edge, Invite, Node, Person, SessionToken
+from .settings import get_setting, set_setting
 
 SAMPLE_DIR = Path(__file__).resolve().parent.parent / "seed" / "sample"
+SAMPLE_PROCESS = "Procure to pay"
+SAMPLE_NOTICE = (
+    "This is a demonstration with invented data. In a real pilot, this screen tells people what the tool "
+    "is for and how their answers will be used."
+)
 FREQUENCY_RUNS = {"daily": 21, "weekly": 4, "monthly": 1}
-OUTSIDE_SYSTEMS = {"email", "chat", "phone", "spreadsheet", "paper"}
+OUTSIDE_SYSTEMS = {"email", "chat", "phone", "spreadsheet", "paper", ""}
+NO_SYSTEM = "No system recorded"
+UNASSIGNED = "Unassigned"
 # A step B counts as following step A when it does so in at least this share of cases.
 HANDOFF_MIN_SHARE = 0.2
 
 
+class ImportProblem(Exception):
+    """The records cannot be loaded as they are. Carries a list of plain-language errors."""
+
+    def __init__(self, errors: list[str]):
+        super().__init__("; ".join(errors))
+        self.errors = errors
+
+
 def slug(kind: str, name: str) -> str:
     return f"{kind}:{re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')}"
-
-
-def _read(folder: Path, name: str) -> list[dict]:
-    with (folder / name).open(newline="") as f:
-        return list(csv.DictReader(f))
 
 
 def reset_schema() -> None:
@@ -46,15 +63,41 @@ def reset_schema() -> None:
     Base.metadata.create_all(engine)
 
 
-def import_records(session: Session, folder: Path = SAMPLE_DIR) -> dict:
+def clear_graph(session: Session) -> None:
+    """Remove the graph, the people and everything that hangs off them. Settings and admin sessions stay."""
+    session.execute(delete(Answer))
+    session.execute(delete(Acknowledgement))
+    session.execute(delete(Invite))
+    session.execute(delete(SessionToken).where(SessionToken.person_id.is_not(None)))
+    session.execute(delete(Edge))
+    session.execute(delete(Person))
+    session.execute(delete(Node))
+
+
+def build_graph(session: Session, rows: dict[str, list[dict]], process_name: str, sample: bool = False) -> tuple[dict, list[str]]:
+    org_chart = rows.get("org_chart") or []
+    events = rows.get("event_log") or []
+    sop = rows.get("sop_tasks") or []
+    errors: list[str] = []
+    warnings: list[str] = []
+    if not org_chart:
+        errors.append("The org chart is empty. It is needed to know who holds which role.")
+    if not events and not sop:
+        errors.append("There are no tasks: give an event log, a procedures list, or both.")
+    if errors:
+        raise ImportProblem(errors)
+
     nodes: dict[str, Node] = {}
+    by_name: dict[tuple[str, str], Node] = {}
     edges: dict[tuple, Edge] = {}
 
     def node(kind: str, name: str, **props) -> Node:
-        nid = slug(kind, name)
-        if nid not in nodes:
-            nodes[nid] = Node(id=nid, type=kind, name=name, props=props)
-        return nodes[nid]
+        if (kind, name) not in by_name:
+            nid = slug(kind, name)
+            if nid in nodes or nid.endswith(":"):  # two names that reduce to the same id, or to nothing
+                nid = f"{nid}-{hashlib.sha1(name.encode()).hexdigest()[:6]}"
+            nodes[nid] = by_name[(kind, name)] = Node(id=nid, type=kind, name=name, props=props)
+        return by_name[(kind, name)]
 
     def edge(kind: str, src: Node, dst: Node, **props) -> None:
         key = (kind, src.id, dst.id)
@@ -65,7 +108,7 @@ def import_records(session: Session, folder: Path = SAMPLE_DIR) -> dict:
     people = []
     person_role: dict[str, Node] = {}
     headcount: Counter = Counter()
-    for row in _read(folder, "org_chart.csv"):
+    for row in org_chart:
         role = node("role", row["role"], department=row["department"])
         people.append(Person(id=row["person_id"], name=row["name"], role_id=role.id))
         person_role[row["person_id"]] = role
@@ -74,20 +117,28 @@ def import_records(session: Session, folder: Path = SAMPLE_DIR) -> dict:
         nodes[rid].props = {**nodes[rid].props, "people": count}
 
     # 2. Loaded cost per role.
-    for row in _read(folder, "loaded_cost.csv"):
-        rid = slug("role", row["role"])
-        if rid in nodes:
-            nodes[rid].props = {**nodes[rid].props, "hourly_rate": float(row["hourly_rate"])}
+    unknown_cost_roles = []
+    for row in rows.get("loaded_cost") or []:
+        role = by_name.get(("role", row["role"]))
+        if role is None:
+            unknown_cost_roles.append(row["role"])
+        else:
+            role.props = {**role.props, "hourly_rate": row["hourly_rate"]}
+    if unknown_cost_roles:
+        warnings.append("Cost given for roles not in the org chart, ignored: " + ", ".join(sorted(set(unknown_cost_roles))) + ".")
+    no_rate = sorted(n.name for n in nodes.values() if n.type == "role" and "hourly_rate" not in n.props)
+    if no_rate:
+        warnings.append("No loaded cost for: " + ", ".join(no_rate) + ". Their tasks get no payback figure until a rate is set.")
 
     # 3. Event log: tasks, performers, systems, volume, rework, order.
-    events = _read(folder, "event_log.csv")
     by_case: dict[str, list[tuple[datetime, str]]] = defaultdict(list)
     count: Counter = Counter()
     roles_seen: dict[str, Counter] = defaultdict(Counter)
     systems_seen: dict[str, Counter] = defaultdict(Counter)
     stamps = []
+    unknown_users: Counter = Counter()
     for row in events:
-        ts = datetime.fromisoformat(row["timestamp"])
+        ts = row["timestamp"]
         stamps.append(ts)
         activity = row["activity"]
         by_case[row["case_id"]].append((ts, activity))
@@ -95,6 +146,12 @@ def import_records(session: Session, folder: Path = SAMPLE_DIR) -> dict:
         systems_seen[activity][row["system"]] += 1
         if row["user"] in person_role:
             roles_seen[activity][person_role[row["user"]].id] += 1
+        else:
+            unknown_users[row["user"]] += 1
+    if unknown_users:
+        sample_users = ", ".join(sorted(unknown_users)[:5])
+        warnings.append(f"Log events by people not in the org chart: {sum(unknown_users.values())} events, "
+                        f"{len(unknown_users)} user ids (for example {sample_users}).")
 
     months = max(1, round((max(stamps) - min(stamps)).days / 30.4)) if stamps else 1
     cases_with: Counter = Counter()
@@ -111,53 +168,83 @@ def import_records(session: Session, folder: Path = SAMPLE_DIR) -> dict:
             if a != b:
                 follows[(a, b)] += 1
 
+    orphans = []
     for activity, n in count.items():
-        role = nodes[roles_seen[activity].most_common(1)[0][0]]
+        role = nodes[roles_seen[activity].most_common(1)[0][0]] if roles_seen[activity] else None
         system = node("system", systems_seen[activity].most_common(1)[0][0])
         task = node(
             "task",
             activity,
-            department=role.props["department"],
+            department=role.props["department"] if role else UNASSIGNED,
             system=system.name,
             origin="event_log",
             runs_per_month=round(n / months, 1),
             rework_rate_record=round(cases_repeating[activity] / cases_with[activity], 3),
         )
-        edge("performs", role, task)
+        if role:
+            edge("performs", role, task)
+        else:
+            orphans.append(activity)
         edge("uses", task, system)
+    if orphans:
+        warnings.append("No one in the org chart performs these logged tasks, so nobody will be asked about them: "
+                        + ", ".join(sorted(orphans)) + ".")
 
     for (a, b), n in follows.items():
         if n >= HANDOFF_MIN_SHARE * len(by_case):
-            edge("hands_off_to", nodes[slug("task", a)], nodes[slug("task", b)], cases=n)
+            edge("hands_off_to", by_name[("task", a)], by_name[("task", b)], cases=n)
 
     # 4. Tasks from written procedures that no system logs.
-    for row in _read(folder, "sop_tasks.csv"):
-        role = nodes[slug("role", row["role"])]
-        system = node("system", row["system"])
+    bad_roles = sorted({row["role"] for row in sop if ("role", row["role"]) not in by_name})
+    if bad_roles:
+        raise ImportProblem(["The procedures list names roles that are not in the org chart: " + ", ".join(bad_roles) + "."])
+    for row in sop:
+        role = by_name[("role", row["role"])]
+        system = node("system", row["system"] or NO_SYSTEM)
         props = {
             "department": role.props["department"],
             "system": system.name,
             "origin": "sop",
-            "outside_system": system.name.lower() in OUTSIDE_SYSTEMS,
+            "outside_system": row["system"].lower() in OUTSIDE_SYSTEMS,
         }
         if row["frequency"]:
             props["runs_per_month"] = FREQUENCY_RUNS[row["frequency"]]
+        if ("task", row["task"]) in by_name:
+            warnings.append(f"“{row['task']}” is in both the log and the procedures list; the log's version is kept.")
+            continue
         task = node("task", row["task"], **props)
         edge("performs", role, task)
         edge("uses", task, system)
 
+    # Everything checked and built: only now replace what is there.
+    clear_graph(session)
     session.add_all(nodes.values())
     session.flush()
     session.add_all(people)
     session.add_all(edges.values())
+    set_setting(session, "process", {"name": process_name, "sample": sample})
     session.commit()
-    return {
+    summary = {
         "roles": sum(1 for n in nodes.values() if n.type == "role"),
         "tasks": sum(1 for n in nodes.values() if n.type == "task"),
         "systems": sum(1 for n in nodes.values() if n.type == "system"),
         "people": len(people),
         "handoffs_from_records": sum(1 for e in edges.values() if e.type == "hands_off_to"),
     }
+    return summary, warnings
+
+
+def import_records(session: Session, folder: Path = SAMPLE_DIR) -> dict:
+    """Load the sample that ships with the code."""
+    from .importer import read_csv
+
+    rows = {kind: read_csv((folder / f"{kind}.csv").read_bytes(), kind)[0]
+            for kind in ("org_chart", "loaded_cost", "event_log", "sop_tasks")}
+    summary, _ = build_graph(session, rows, SAMPLE_PROCESS, sample=True)
+    if not get_setting(session, "notice"):
+        set_setting(session, "notice", SAMPLE_NOTICE)
+        session.commit()
+    return summary
 
 
 def main() -> None:

@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type EdgeStatus, type ProcessMapData } from "../api";
+import { useSession } from "../session";
 
 const STATUS_LABEL: Record<EdgeStatus, string> = {
   record: "From records",
@@ -10,6 +11,7 @@ const STATUS_LABEL: Record<EdgeStatus, string> = {
 };
 
 export default function ProcessMap() {
+  const { me } = useSession();
   const [data, setData] = useState<ProcessMapData | null>(null);
   const [error, setError] = useState("");
 
@@ -27,10 +29,10 @@ export default function ProcessMap() {
     <>
       <header className="page-head">
         <div>
-          <span className="muted small">Sample process</span>
-          <h1>Procure to pay</h1>
+          <span className="muted small">Process map</span>
+          <h1>{me?.process.name}</h1>
         </div>
-        <span className="chip chip-orange">Sample data</span>
+        {me?.process.sample && <span className="chip chip-orange">Sample data</span>}
       </header>
 
       <div className="tiles">

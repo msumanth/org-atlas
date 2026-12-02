@@ -12,7 +12,7 @@ created: 2026-12-01
 A thin version of the whole loop, running on invented sample data: records seed the graph, the feed asks questions, answers write to the graph, and the result views read from it. How to run it is in the repository `README.md`.
 
 > [!warning] What this is not
-> It has not been run in a real organization. Every cost and risk figure comes from placeholder numbers in `api/app/assumptions.py`. None of the five checks in [[Definition of Done]] has been run.
+> It has not been run in a real organization. Every cost and risk figure comes from placeholder numbers (now editable; see [[Pilot Readiness]]). None of the five checks in [[Definition of Done]] has been run.
 
 ## Choices
 
@@ -80,18 +80,18 @@ The API also refuses any answer to a card the feed would not currently offer tha
 
 ## Simplified or missing
 
-- **No sign-in.** The feed has a "who is answering" picker. Anyone can answer as anyone.
+- ~~**No sign-in.**~~ Added in the next phase; see [[Pilot Readiness]].
 - **Approvals are tasks.** The Decision and Artifact node types from [[Graph Model]] exist in the schema but nothing creates them yet.
 - **No entity resolution.** Two names for the same thing stay as two nodes; there is no merge card.
 - **New tasks cannot be discovered through the feed.** A task has to appear in a log or a procedures list first.
 - **Next-card choice is a fixed priority order**, not the uncertainty ranking described in [[Question Feed#Choosing the next card]].
 - **Risk is a simple formula** standing in for a real FMEA with people in the room.
-- **Three of the five checks are fixed text** ("Not started", "Waiting"). Only handoff agreement is computed; log reconciliation shows two numbers side by side without judging them.
+- **Two of the five checks are fixed text** ("Not started"). Handoff agreement is computed, Finance sign-off is recorded (see [[Pilot Readiness]]), and log reconciliation shows two numbers side by side without judging them.
 - **Error cost is left out of the cost model** until a shadow run measures an error rate.
 
 ## Running it
 
-`docker compose up --build` starts three containers: PostgreSQL, the API, and nginx serving the built web app and forwarding `/api` to the API. On first start the API container loads the sample and answers the feed for every sample person except Daniel. Details and the non-Docker route are in the repository `README.md`.
+`docker compose up --build` starts three containers: PostgreSQL, the API, and nginx serving the built web app and forwarding `/api` to the API. On first start the API container loads the sample and answers the feed for every sample person except Daniel. Sign in at `/admin` (see [[Pilot Readiness]]). Details and the non-Docker route are in the repository `README.md`.
 
 ## Tested
 

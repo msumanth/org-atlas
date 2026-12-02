@@ -1,15 +1,67 @@
 import { useCallback, useEffect, useRef, useState, type TouchEvent } from "react";
-import { Link } from "react-router-dom";
-import { api, type FeedState, type PersonInfo } from "../api";
+import { api, type FeedState } from "../api";
+import { useSession } from "../session";
+import Landing from "./Landing";
 
 const SWIPE_DISTANCE = 60;
 
 export default function Feed() {
-  const [people, setPeople] = useState<PersonInfo[]>([]);
-  // ?person=<id> picks who is answering; otherwise the last choice is remembered.
-  const [personId, setPersonId] = useState(
-    () => new URLSearchParams(window.location.search).get("person") ?? localStorage.getItem("org-atlas-person") ?? "",
+  const { me, refresh, signOut } = useSession();
+  if (!me) return null;
+  if (me.kind !== "person") return <Landing />;
+  return (
+    <div className="phone">
+      <header className="feed-head">
+        <div className="feed-top">
+          <span className="brand">Org Atlas</span>
+          <span className="muted small">
+            {me.name} ·{" "}
+            <button type="button" className="link" onClick={() => void signOut()}>
+              Sign out
+            </button>
+          </span>
+        </div>
+      </header>
+      {me.notice_required ? <Notice onRead={refresh} /> : <Cards />}
+    </div>
   );
+}
+
+/** Shown once, and again whenever the text changes: what this is and how answers are used. */
+function Notice({ onRead }: { onRead: () => Promise<void> }) {
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    api.notice().then((n) => setText(n.text)).catch((e: Error) => setError(e.message));
+  }, []);
+
+  const start = () => api.ackNotice().then(onRead).catch((e: Error) => setError(e.message));
+
+  return (
+    <main className="feed-main">
+      <article className="card">
+        <div className="chips">
+          <span className="chip chip-blue">Before you start</span>
+        </div>
+        <h1>What this is</h1>
+        <p className="prose">{text}</p>
+        {error && (
+          <p className="notice" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="spacer" />
+      </article>
+      <button type="button" className="primary big" disabled={!text} onClick={start}>
+        I have read this. Start
+      </button>
+      <p className="status" />
+    </main>
+  );
+}
+
+function Cards() {
   const [state, setState] = useState<FeedState | null>(null);
   const [status, setStatus] = useState("Swipe or tap to answer");
   const [busy, setBusy] = useState(false);
@@ -17,21 +69,8 @@ export default function Feed() {
   const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
-    api
-      .people()
-      .then((list) => {
-        setPeople(list);
-        setPersonId((current) => (list.some((p) => p.id === current) ? current : (list[0]?.id ?? "")));
-      })
-      .catch((e: Error) => setError(e.message));
+    api.nextCard().then(setState).catch((e: Error) => setError(e.message));
   }, []);
-
-  useEffect(() => {
-    if (!personId) return;
-    localStorage.setItem("org-atlas-person", personId);
-    setStatus("Swipe or tap to answer");
-    api.nextCard(personId).then(setState).catch((e: Error) => setError(e.message));
-  }, [personId]);
 
   const card = state?.card ?? null;
 
@@ -41,22 +80,22 @@ export default function Feed() {
       setBusy(true);
       setError("");
       try {
-        const next = await api.answer(personId, card.key, value, skip);
+        const next = await api.answer(card.key, value, skip);
         setState(next);
         setStatus(skip ? "Skipped" : `Saved: ${next.saved}`);
       } catch (e) {
         setError((e as Error).message);
-        api.nextCard(personId).then(setState).catch(() => undefined);
+        api.nextCard().then(setState).catch(() => undefined);
       } finally {
         setBusy(false);
       }
     },
-    [busy, card, personId],
+    [busy, card],
   );
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!card || (event.target as HTMLElement).tagName === "SELECT") return;
+      if (!card) return;
       if (event.key === "ArrowUp") void send(null, true);
       if (card.kind !== "yesno") return;
       if (event.key === "ArrowRight") void send(true);
@@ -81,29 +120,15 @@ export default function Feed() {
   const percent = Math.min(100, Math.round((progress.answered_today / progress.target) * 100));
 
   return (
-    <div className="phone">
-      <header className="feed-head">
-        <div className="feed-top">
-          <span className="brand">Org Atlas</span>
-          <span className="muted small">
-            {progress.answered_today} of {progress.target} today
-          </span>
-        </div>
+    <>
+      <div className="feed-progress">
         <div className="progress" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
           <div style={{ width: `${percent}%` }} />
         </div>
-        <label className="who">
-          <span className="muted small">Answering as</span>
-          <select value={personId} onChange={(e) => setPersonId(e.target.value)}>
-            {people.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}, {p.role}
-              </option>
-            ))}
-          </select>
-        </label>
-      </header>
-
+        <span className="muted small">
+          {progress.answered_today} of {progress.target} today
+        </span>
+      </div>
       <main className="feed-main">
         {error && (
           <p className="notice" role="alert">
@@ -164,15 +189,7 @@ export default function Feed() {
           {status}
         </p>
       </main>
-
-      <nav className="feed-nav" aria-label="Main">
-        <Link to="/feed" aria-current="page">
-          Feed
-        </Link>
-        <Link to="/map">Process map</Link>
-        <Link to="/candidates">Candidates</Link>
-      </nav>
-    </div>
+    </>
   );
 }
 

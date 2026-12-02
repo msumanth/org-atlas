@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, type CandidateData, type OptionKey, type OptionNumbers } from "../api";
+import { useSession } from "../session";
 
 const BLURB: Record<OptionKey, string> = {
   full: "AI does the task. A person sees only the failures.",
@@ -13,6 +14,7 @@ const percent = (n: number | null) => (n === null ? null : `${Math.round(n * 100
 
 export default function CandidateDetail() {
   const { taskId = "" } = useParams();
+  const { me } = useSession();
   const [data, setData] = useState<CandidateData | null>(null);
   const [error, setError] = useState("");
 
@@ -44,7 +46,7 @@ export default function CandidateDetail() {
           </span>
           <h1>{data.name}</h1>
         </div>
-        <span className="chip chip-orange">Sample data</span>
+        {me?.process.sample && <span className="chip chip-orange">Sample data</span>}
       </header>
 
       <section className="stack">

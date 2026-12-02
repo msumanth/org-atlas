@@ -3,7 +3,7 @@ title: Org Atlas
 tags:
   - org-atlas
   - moc
-status: first-build
+status: pilot-ready-untested
 created: 2026-12-01
 ---
 
@@ -20,6 +20,7 @@ A system that maps how work actually gets done across an organization (HR, Finan
 - [x] Brief deepened into a build prompt: [[Deepened Prompt]]
 - [x] First screen mockups: [[Screens]]
 - [x] First working build on sample data: [[First Build]]
+- [x] Sign-in, record import and editable assumptions: [[Pilot Readiness]]
 - [ ] Pick the pilot process: [[Pilot Process]]
 - [ ] Lock the graph schema: [[Graph Model]]
 - [ ] Prototype the question feed: [[Question Feed]]
@@ -34,7 +35,7 @@ A system that maps how work actually gets done across an organization (HR, Finan
 | Analysis | [[Automation Scoring]], [[Cost Model]], [[Risk and Blast Radius]], [[1-3-1 Candidate Template]] |
 | Validation | [[Definition of Done]] |
 | Pilot | [[Pilot Process]] |
-| Build | [[First Build]] |
+| Build | [[First Build]], [[Pilot Readiness]] |
 | Log | [[Decisions]], [[Open Questions]] |
 
 ## How the pieces fit

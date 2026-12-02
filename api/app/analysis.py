@@ -93,11 +93,14 @@ def fmea(g: Graph, task: Node, option: str) -> dict:
             "score": score, "label": risk_label(score)}
 
 
-def option_numbers(g: Graph, task: Node, option: str, hours: float | None, rate: float | None) -> dict:
-    spec = A.OPTIONS[option]
+LEAVE = {"share_freed": 0.0, "build_cost": 0, "run_cost": 0}
+
+
+def option_numbers(g: Graph, task: Node, option: str, hours: float | None, rate: float | None, a: dict) -> dict:
+    spec = a["options"].get(option, LEAVE)
     out = {
         "key": option,
-        "label": spec["label"],
+        "label": A.OPTION_LABELS[option],
         "build_cost": spec["build_cost"],
         "run_cost": spec["run_cost"],
         "hours_freed": None,
@@ -112,25 +115,27 @@ def option_numbers(g: Graph, task: Node, option: str, hours: float | None, rate:
     out["hours_freed"] = freed
     if option != "leave":
         out["payback_months"] = math.ceil(spec["build_cost"] / net) if net > 0 else None
-        monthly = A.ANNUAL_DISCOUNT_RATE / 12
+        monthly = a["annual_discount_rate"] / 12
         for horizon in A.NPV_HORIZONS_MONTHS:
             value = -spec["build_cost"] + sum(net / (1 + monthly) ** m for m in range(1, horizon + 1))
             out["npv"][str(horizon)] = round(value)
     return out
 
 
-def recommend(task: Node, score: int | None, hours: float | None, options: dict) -> dict:
+def recommend(task: Node, score: int | None, hours: float | None, options: dict, a: dict) -> dict:
     missing = missing_inputs(task)
+    if options["assist"]["hours_freed"] is None and not missing:
+        missing = ["a loaded hourly rate for the role"]
     if missing:
         return {"option": None, "reason": "Not enough answers yet. Still needed: " + ", ".join(missing) + "."}
     full, assist = options["full"], options["assist"]
     if task.props.get("sign_off_required"):
         return {"option": "leave", "reason": "A named person has to sign this off, so it stays with a person."}
-    if score < A.SCORE_LEAVE_BELOW:
+    if score < a["score_leave_below"]:
         return {"option": "leave",
                 "reason": "Too much of this task depends on judgment or unstructured inputs to automate yet."}
-    if (score >= A.SCORE_FULL_FROM and task.props.get("error_tolerant")
-            and full["risk"]["score"] < A.RISK_FULL_BELOW and full["payback_months"]):
+    if (score >= a["score_full_from"] and task.props.get("error_tolerant")
+            and full["risk"]["score"] < a["risk_full_below"] and full["payback_months"]):
         return {"option": "full",
                 "reason": f"Inputs are structured, the rules are explicit, mistakes are easy to spot, "
                           f"and it pays back in {full['payback_months']} months."}
@@ -141,13 +146,14 @@ def recommend(task: Node, score: int | None, hours: float | None, options: dict)
     return {"option": "leave", "reason": f"At {hours} hours a month it does not pay back the build cost."}
 
 
-def analyse_task(g: Graph, task: Node) -> dict:
+def analyse_task(g: Graph, task: Node, a: dict | None = None) -> dict:
+    a = a or A.DEFAULTS
     role = g.role_of_task(task.id)
     rate = role.props.get("hourly_rate") if role else None
     hours = hours_per_month(task)
     score = automation_score(task)
-    options = {key: option_numbers(g, task, key, hours, rate) for key in A.OPTIONS}
-    rec = recommend(task, score, hours, options)
+    options = {key: option_numbers(g, task, key, hours, rate, a) for key in A.OPTION_LABELS}
+    rec = recommend(task, score, hours, options, a)
     return {
         "id": task.id,
         "name": task.name,
@@ -170,8 +176,8 @@ def analyse_task(g: Graph, task: Node) -> dict:
     }
 
 
-def candidates(g: Graph) -> dict:
-    rows = [analyse_task(g, t) for t in g.tasks()]
+def candidates(g: Graph, a: dict | None = None) -> dict:
+    rows = [analyse_task(g, t, a) for t in g.tasks()]
     rows.sort(key=lambda r: (r["score"] is None, -(r["score"] or 0), r["name"]))
 
     roles = []
@@ -219,7 +225,7 @@ def candidates(g: Graph) -> dict:
     }
 
 
-def checks(g: Graph, task: Node) -> list[dict]:
+def checks(g: Graph, task: Node, signoff: dict | None = None) -> list[dict]:
     """Where the five definition-of-done checks stand for one task."""
     touching = g.handoffs_out(task.id) + g.handoffs_in(task.id)
     open_edges = [e for e in touching if e.status in ("one_side", "disputed")]
@@ -241,13 +247,15 @@ def checks(g: Graph, task: Node) -> list[dict]:
         {"name": "Answers match the system log", "status": reconcile, "done": False},
         {"name": "Outsider can follow the map", "status": "Not started", "done": False},
         {"name": "Shadow run error rate", "status": "Not started", "done": False},
-        {"name": "Finance signed off costs", "status": "Waiting", "done": False},
+        {"name": "Finance signed off costs",
+         "status": f"Signed off by {signoff['name']} on {signoff['at'][:10]}" if signoff else "Waiting",
+         "done": bool(signoff)},
     ]
 
 
-def process_map(g: Graph, people_answering: int) -> dict:
+def process_map(g: Graph, people_answering: int, a: dict | None = None) -> dict:
     level = g.flow_levels()
-    analysed = {t.id: analyse_task(g, t) for t in g.tasks()}
+    analysed = {t.id: analyse_task(g, t, a) for t in g.tasks()}
     def freed(a: dict) -> float:
         return a["options"][a["recommendation"]["option"]]["hours_freed"] or 0
 

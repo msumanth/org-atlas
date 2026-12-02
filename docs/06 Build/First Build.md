@@ -86,8 +86,8 @@ The API also refuses any answer to a card the feed would not currently offer tha
 - ~~**New tasks cannot be discovered through the feed.**~~ People can now add them; see [[Smarter Feed]].
 - ~~**Next-card choice is a fixed priority order.**~~ Replaced by a ranking; see [[Smarter Feed#Which card comes next]].
 - **Risk is a simple formula** standing in for a real FMEA with people in the room.
-- **Two of the five checks are fixed text** ("Not started"). Handoff agreement is computed, Finance sign-off is recorded (see [[Pilot Readiness]]), and log reconciliation shows two numbers side by side without judging them.
-- **Error cost is left out of the cost model** until a shadow run measures an error rate.
+- ~~**Checks are fixed text.**~~ All five are now computed or recorded; see [[Validation and Reports]].
+- ~~**Error cost is left out of the cost model.**~~ A recorded shadow run now prices it; see [[Validation and Reports]].
 
 ## Running it
 

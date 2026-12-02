@@ -23,6 +23,10 @@ The pilot is done when it passes five checks that neither the builder nor the to
 
 Checks 1 to 3 test whether the graph is true. Check 4 tests whether the automation works. Check 5 tests whether the money is real. No headcount conclusion is drawn before check 4 has a measured error rate.
 
+## In the build
+
+All five are on the Checks page. How each is computed or recorded, and what cannot be checked, is in [[Validation and Reports]].
+
 ## Status
 
 - [ ] 1 Two-sided agreement

@@ -28,6 +28,7 @@ export type OptionNumbers = {
   label: string;
   build_cost: number;
   run_cost: number;
+  error_cost: number | null;
   hours_freed: number | null;
   payback_months: number | null;
   npv: Record<string, number>;
@@ -90,6 +91,74 @@ export type Spec = {
   for_option: string | null;
 };
 export type CandidateData = TaskAnalysis & { checks: Check[]; spec: Spec | null };
+
+export type ValidationData = {
+  handoffs: {
+    from_records: number;
+    reported: number;
+    confirmed: number;
+    disputed: number;
+    waiting: number;
+    disagreement_rate: number | null;
+    open: { from: string; to: string; status: string }[];
+    done: boolean;
+  };
+  reconciliation: {
+    tasks: {
+      task_id: string;
+      task: string;
+      logged_runs_per_month: number | null;
+      people_in_log: number;
+      people_answered: number;
+      exact: number;
+      close: number;
+      off: number;
+      rework_in_log: number | null;
+      people_recalling_a_failure: number | null;
+    }[];
+    answers: number;
+    matching: number;
+    match_rate: number | null;
+    off: number;
+    has_log: boolean;
+    done: boolean;
+  };
+  walkthroughs: { walker: string; case: string; stuck: string[]; stuck_names: string[]; notes: string; at: string }[];
+  walkthrough_done: boolean;
+  shadow_runs: {
+    task_id: string;
+    task: string;
+    cases: number;
+    differences: number;
+    error_rate: number;
+    cost_per_error: number | null;
+    period: string;
+    notes: string;
+    at: string;
+    enough: boolean;
+  }[];
+  min_shadow_cases: number;
+  signoff: { name: string; at: string } | null;
+  tasks: { id: string; name: string }[];
+};
+
+export type GuideStep = {
+  id: string;
+  name: string;
+  also_called: string[];
+  department: string | null;
+  roles: string[];
+  system: string | null;
+  frequency: string;
+  minutes_per_run: number | null;
+  comes_from: { task: string; status: string }[];
+  goes_to: { task: string; status: string }[];
+  ends_here: boolean;
+  sign_off_required: boolean | null;
+  needs_judgment: boolean | null;
+  goes_wrong: string[];
+  only_one_person: boolean;
+};
 
 export type AiWording = {
   key: string;
@@ -248,6 +317,15 @@ export const api = {
   importFields: () => request<ImportFields>("/api/admin/import/fields"),
   importRecords: (form: FormData) => request<ImportResult>("/api/admin/import", { method: "POST", body: form }),
   loadSample: () => request<ImportResult>("/api/admin/load-sample", json("POST")),
+
+  validation: () => request<ValidationData>("/api/validation"),
+  recordWalkthrough: (body: { walker: string; case: string; stuck: string[]; notes: string }) =>
+    request<unknown>("/api/admin/walkthroughs", json("POST", body)),
+  recordShadowRun: (
+    taskId: string,
+    body: { cases: number; differences: number; cost_per_error: number | null; period: string; notes: string },
+  ) => request<unknown>(`/api/admin/shadow-runs/${encodeURIComponent(taskId)}`, json("POST", body)),
+  guide: () => request<{ steps: GuideStep[] }>("/api/guide"),
 
   ai: () => request<AiData>("/api/admin/ai"),
   proposeWording: (taskId: string) =>

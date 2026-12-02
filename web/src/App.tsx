@@ -5,11 +5,13 @@ import AssumptionsPage from "./pages/Assumptions";
 import CandidateDetail from "./pages/CandidateDetail";
 import Candidates from "./pages/Candidates";
 import Feed from "./pages/Feed";
+import Guide from "./pages/Guide";
 import ImportPage from "./pages/Import";
 import Join from "./pages/Join";
 import Landing from "./pages/Landing";
 import People from "./pages/People";
 import ProcessMap from "./pages/ProcessMap";
+import ValidationPage from "./pages/Validation";
 import { useSession } from "./session";
 
 function Shell() {
@@ -23,6 +25,8 @@ function Shell() {
         <span className="side-label">{me.process.name}</span>
         <NavLink to="/map">Process map</NavLink>
         <NavLink to="/candidates">Automation candidates</NavLink>
+        <NavLink to="/guide">Process guide</NavLink>
+        <NavLink to="/validation">Checks</NavLink>
         <span className="side-label">Set up</span>
         <NavLink to="/people">People and links</NavLink>
         <NavLink to="/import">Import records</NavLink>
@@ -58,6 +62,8 @@ export default function App() {
         <Route path="/map" element={<ProcessMap />} />
         <Route path="/candidates" element={<Candidates />} />
         <Route path="/candidates/:taskId" element={<CandidateDetail />} />
+        <Route path="/guide" element={<Guide />} />
+        <Route path="/validation" element={<ValidationPage />} />
         <Route path="/people" element={<People />} />
         <Route path="/import" element={<ImportPage />} />
         <Route path="/assumptions" element={<AssumptionsPage />} />

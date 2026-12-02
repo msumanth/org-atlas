@@ -64,6 +64,8 @@ def choose(person: Person, card: cards.Card, names: dict[str, str]):
         return "wrong"
     if rule == "rubric":
         return RUBRIC[task][RUBRIC_ORDER.index(rest[1])]
+    if rule == "volume_check":
+        return "2"  # "several times a day": right for some people, a bracket out for others
     if rule == "missing_task":
         return None  # "Nothing missing"
     if rule == "pairwise":

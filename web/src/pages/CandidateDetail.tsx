@@ -62,7 +62,12 @@ export default function CandidateDetail() {
           <h1>{data.name}</h1>
           {data.also_called.length > 0 && <span className="muted small">Also called: {data.also_called.join(", ")}</span>}
         </div>
-        {me?.process.sample && <span className="chip chip-orange">Sample data</span>}
+        <div className="row no-print">
+          {me?.process.sample && <span className="chip chip-orange">Sample data</span>}
+          <a className="button" href={`/api/candidates/${encodeURIComponent(data.id)}/report.md`} download>
+            Download report
+          </a>
+        </div>
       </header>
 
       <section className="stack">
@@ -202,6 +207,9 @@ function OptionCard({ option, recommended }: { option: OptionNumbers; recommende
       <Line label="Hours freed a month" value={na ? "0" : option.hours_freed === null ? "Unknown" : String(option.hours_freed)} />
       <Line label="Build cost" value={money(option.build_cost)} />
       <Line label="Run cost" value={`${money(option.run_cost)} a month`} />
+      {option.key === "full" && (
+        <Line label="Cost of its mistakes" value={option.error_cost === null ? "Not measured" : `${money(option.error_cost)} a month`} />
+      )}
       <Line
         label="Payback"
         value={na ? "n/a" : option.hours_freed === null ? "Unknown" : option.payback_months ? `${option.payback_months} months` : "Does not pay back"}

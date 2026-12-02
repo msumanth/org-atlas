@@ -12,6 +12,10 @@ Newest first. Each entry: what was decided, and why.
 
 ## 2026-12-01
 
+- **Fifth phase: validation and reports.** See [[Validation and Reports]].
+- **Answers are checked against the log for volume only.** A log cannot show how long work takes, so time answers stay unverified, and the notes say so.
+- **Full automation is charged for its measured mistakes; AI-assist is not**, on the assumption that review catches them.
+- **Reports are Markdown.**
 - **Fourth phase: an optional language model.** See [[AI Layer]].
 - **The model and provider are chosen by configuration.** No model name is built in. Hosted providers and a local model are both supported.
 - **A person has the last word on everything the model produces.** Wording needs an administrator's approval; suggested merges are answered by the people who do the work; outlines are labelled unreviewed drafts.

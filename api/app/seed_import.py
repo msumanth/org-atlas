@@ -136,6 +136,7 @@ def build_graph(session: Session, rows: dict[str, list[dict]], process_name: str
     roles_seen: dict[str, Counter] = defaultdict(Counter)
     systems_seen: dict[str, Counter] = defaultdict(Counter)
     stamps = []
+    by_person: dict[str, Counter] = defaultdict(Counter)
     unknown_users: Counter = Counter()
     for row in events:
         ts = row["timestamp"]
@@ -146,6 +147,7 @@ def build_graph(session: Session, rows: dict[str, list[dict]], process_name: str
         systems_seen[activity][row["system"]] += 1
         if row["user"] in person_role:
             roles_seen[activity][person_role[row["user"]].id] += 1
+            by_person[activity][row["user"]] += 1
         else:
             unknown_users[row["user"]] += 1
     if unknown_users:
@@ -180,6 +182,8 @@ def build_graph(session: Session, rows: dict[str, list[dict]], process_name: str
             origin="event_log",
             runs_per_month=round(n / months, 1),
             rework_rate_record=round(cases_repeating[activity] / cases_with[activity], 3),
+            # Each person's own logged volume, to check their stated volume against (validation.py).
+            runs_by_person={pid: round(c / months, 1) for pid, c in by_person[activity].items()},
         )
         if role:
             edge("performs", role, task)
@@ -223,7 +227,8 @@ def build_graph(session: Session, rows: dict[str, list[dict]], process_name: str
     session.add_all(people)
     session.add_all(edges.values())
     set_setting(session, "process", {"name": process_name, "sample": sample})
-    for stale in ("wording", "ai_pairs", "specs"):  # language-model output about tasks that no longer exist
+    # Things recorded about tasks that no longer exist: language-model output, walkthroughs, shadow runs.
+    for stale in ("wording", "ai_pairs", "specs", "walkthroughs", "shadow_runs"):
         set_setting(session, stale, None)
     session.commit()
     summary = {

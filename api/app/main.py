@@ -3,11 +3,12 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import ai, analysis, assist, assumptions, auth, cards
+from . import ai, analysis, assist, assumptions, auth, cards, report, validation
 from .db import Base, engine, get_session
 from .graph import Graph
 from .importer import FIELDS, read_csv
@@ -143,23 +144,105 @@ def feed_answer(body: AnswerIn, person: Person = Depends(_reader), session: Sess
 @app.get("/api/process-map", dependencies=[Depends(auth.require_admin)])
 def process_map(session: Session = Depends(get_session)) -> dict:
     answering = session.scalar(select(func.count(func.distinct(Answer.person_id))))
-    return analysis.process_map(Graph(session), answering or 0, assumptions.load(session))
+    return analysis.process_map(Graph(session), answering or 0, assumptions.load(session), validation.shadow_runs(session))
 
 
 @app.get("/api/candidates", dependencies=[Depends(auth.require_admin)])
 def candidates(session: Session = Depends(get_session)) -> dict:
-    return analysis.candidates(Graph(session), assumptions.load(session))
+    return analysis.candidates(Graph(session), assumptions.load(session), validation.shadow_runs(session))
+
+
+def _candidate(session: Session, task_id: str) -> dict:
+    g = Graph(session)
+    task = g.nodes.get(task_id)
+    if task is None or task.type != "task" or g.canon(task_id) != task_id:
+        raise HTTPException(404, "No such task")
+    shadows = validation.shadow_runs(session)
+    return {**analysis.analyse_task(g, task, assumptions.load(session), shadows),
+            "checks": validation.task_checks(g, task_id, get_setting(session, "finance_signoff"),
+                                             validation.walkthroughs(session), shadows),
+            "spec": assist.spec_for(session, task_id)}
 
 
 @app.get("/api/candidates/{task_id}", dependencies=[Depends(auth.require_admin)])
 def candidate(task_id: str, session: Session = Depends(get_session)) -> dict:
-    g = Graph(session)
-    task = g.nodes.get(task_id)
-    if task is None or task.type != "task":
+    return _candidate(session, task_id)
+
+
+# --- validation and reports (administrators only) ------------------------------------
+
+def _markdown(text: str, filename: str) -> PlainTextResponse:
+    return PlainTextResponse(text, media_type="text/markdown; charset=utf-8",
+                             headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+def _filename(*parts: str) -> str:
+    import re
+
+    return "-".join(re.sub(r"[^a-z0-9]+", "-", p.lower()).strip("-") for p in parts) + ".md"
+
+
+@app.get("/api/validation", dependencies=[Depends(auth.require_admin)])
+def validation_overview(session: Session = Depends(get_session)) -> dict:
+    return validation.overview(session, Graph(session))
+
+
+class WalkthroughIn(BaseModel):
+    walker: str
+    case: str
+    stuck: list[str] = []
+    notes: str = ""
+
+
+@app.post("/api/admin/walkthroughs", dependencies=[Depends(auth.require_admin)])
+def record_walkthrough(body: WalkthroughIn, session: Session = Depends(get_session)) -> dict:
+    try:
+        return validation.record_walkthrough(session, Graph(session), body.walker, body.case, body.stuck, body.notes)
+    except ValueError as err:
+        raise HTTPException(422, str(err))
+
+
+class ShadowIn(BaseModel):
+    cases: int
+    differences: int
+    cost_per_error: float | None = None
+    period: str = ""
+    notes: str = ""
+
+
+@app.post("/api/admin/shadow-runs/{task_id}", dependencies=[Depends(auth.require_admin)])
+def record_shadow_run(task_id: str, body: ShadowIn, session: Session = Depends(get_session)) -> dict:
+    try:
+        return validation.record_shadow_run(session, Graph(session), task_id, body.cases, body.differences,
+                                            body.cost_per_error, body.period, body.notes)
+    except KeyError:
         raise HTTPException(404, "No such task")
-    return {**analysis.analyse_task(g, task, assumptions.load(session)),
-            "checks": analysis.checks(g, task, get_setting(session, "finance_signoff")),
-            "spec": assist.spec_for(session, task_id)}
+    except ValueError as err:
+        raise HTTPException(422, str(err))
+
+
+@app.get("/api/guide", dependencies=[Depends(auth.require_admin)])
+def guide(session: Session = Depends(get_session)) -> dict:
+    return {"steps": analysis.guide(Graph(session))}
+
+
+@app.get("/api/guide.md", dependencies=[Depends(auth.require_admin)])
+def guide_markdown(session: Session = Depends(get_session)) -> PlainTextResponse:
+    process = process_info(session)
+    return _markdown(report.guide_markdown(analysis.guide(Graph(session)), process), _filename(process["name"], "guide"))
+
+
+@app.get("/api/report.md", dependencies=[Depends(auth.require_admin)])
+def process_report(session: Session = Depends(get_session)) -> PlainTextResponse:
+    g, process = Graph(session), process_info(session)
+    data = analysis.candidates(g, assumptions.load(session), validation.shadow_runs(session))
+    return _markdown(report.process_report(data, validation.overview(session, g), process), _filename(process["name"], "report"))
+
+
+@app.get("/api/candidates/{task_id}/report.md", dependencies=[Depends(auth.require_admin)])
+def task_report(task_id: str, session: Session = Depends(get_session)) -> PlainTextResponse:
+    task, process = _candidate(session, task_id), process_info(session)
+    return _markdown(report.task_report(task, process), _filename(process["name"], task["name"]))
 
 
 # --- administration ----------------------------------------------------------------

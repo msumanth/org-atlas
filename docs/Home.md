@@ -23,6 +23,7 @@ A system that maps how work actually gets done across an organization (HR, Finan
 - [x] Sign-in, record import and editable assumptions: [[Pilot Readiness]]
 - [x] Feed that adds tasks, merges names and ranks its questions: [[Smarter Feed]]
 - [x] Optional language model for wording, name matching and outlines: [[AI Layer]]
+- [x] The five checks made real, a process guide, and downloadable reports: [[Validation and Reports]]
 - [ ] Pick the pilot process: [[Pilot Process]]
 - [ ] Lock the graph schema: [[Graph Model]]
 - [ ] Prototype the question feed: [[Question Feed]]
@@ -37,7 +38,7 @@ A system that maps how work actually gets done across an organization (HR, Finan
 | Analysis | [[Automation Scoring]], [[Cost Model]], [[Risk and Blast Radius]], [[1-3-1 Candidate Template]] |
 | Validation | [[Definition of Done]] |
 | Pilot | [[Pilot Process]] |
-| Build | [[First Build]], [[Pilot Readiness]], [[Smarter Feed]], [[AI Layer]] |
+| Build | [[First Build]], [[Pilot Readiness]], [[Smarter Feed]], [[AI Layer]], [[Validation and Reports]] |
 | Log | [[Decisions]], [[Open Questions]] |
 
 ## How the pieces fit

@@ -31,7 +31,12 @@ export default function Candidates() {
             Scored per task, not per person. Hours freed only become a saving when the work left over has an owner.
           </p>
         </div>
-        {me?.process.sample && <span className="chip chip-orange">Sample data</span>}
+        <div className="row no-print">
+          {me?.process.sample && <span className="chip chip-orange">Sample data</span>}
+          <a className="button" href="/api/report.md" download>
+            Download report
+          </a>
+        </div>
       </header>
 
       <div className="tiles">

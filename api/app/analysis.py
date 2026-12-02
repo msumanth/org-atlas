@@ -97,7 +97,8 @@ def fmea(g: Graph, task: Node, option: str) -> dict:
 LEAVE = {"share_freed": 0.0, "build_cost": 0, "run_cost": 0}
 
 
-def option_numbers(g: Graph, task: Node, option: str, hours: float | None, rate: float | None, a: dict) -> dict:
+def option_numbers(g: Graph, task: Node, option: str, hours: float | None, rate: float | None, a: dict,
+                   shadow: dict | None = None) -> dict:
     spec = a["options"].get(option, LEAVE)
     out = {
         "key": option,
@@ -105,6 +106,7 @@ def option_numbers(g: Graph, task: Node, option: str, hours: float | None, rate:
         "build_cost": spec["build_cost"],
         "run_cost": spec["run_cost"],
         "hours_freed": None,
+        "error_cost": None,
         "payback_months": None,
         "npv": {},
         "risk": fmea(g, task, option),
@@ -114,6 +116,12 @@ def option_numbers(g: Graph, task: Node, option: str, hours: float | None, rate:
     freed = round(hours * spec["share_freed"], 1)
     net = freed * rate - spec["run_cost"]
     out["hours_freed"] = freed
+    # Cost of the automation's mistakes, once a shadow run has measured how often it is wrong.
+    # Charged to full automation only: with review, a person is assumed to catch them.
+    runs = g.props(task.id).get("runs_per_month")
+    if option == "full" and shadow and shadow.get("cost_per_error") is not None and runs:
+        out["error_cost"] = round(runs * shadow["error_rate"] * shadow["cost_per_error"])
+        net -= out["error_cost"]
     if option != "leave":
         out["payback_months"] = math.ceil(spec["build_cost"] / net) if net > 0 else None
         monthly = a["annual_discount_rate"] / 12
@@ -164,14 +172,15 @@ def time_conflicts(g: Graph) -> dict[str, list[str]]:
     return out
 
 
-def analyse_task(g: Graph, task: Node, a: dict | None = None) -> dict:
+def analyse_task(g: Graph, task: Node, a: dict | None = None, shadows: dict | None = None) -> dict:
     a = a or A.DEFAULTS
+    shadow = (shadows or {}).get(task.id)
     props = g.props(task.id)
     role = g.role_of_task(task.id)
     rate = role.props.get("hourly_rate") if role else None
     hours = hours_per_month(props)
     score = automation_score(props)
-    options = {key: option_numbers(g, task, key, hours, rate, a) for key in A.OPTION_LABELS}
+    options = {key: option_numbers(g, task, key, hours, rate, a, shadow) for key in A.OPTION_LABELS}
     rec = recommend(props, score, hours, options, a)
     return {
         "id": task.id,
@@ -193,13 +202,14 @@ def analyse_task(g: Graph, task: Node, a: dict | None = None) -> dict:
         "single_person": bool(role and role.props.get("people") == 1),
         "outside_system": bool(props.get("outside_system")),
         "time_conflicts": time_conflicts(g).get(task.id, []),
+        "shadow_run": shadow,
         "options": options,
         "recommendation": rec,
     }
 
 
-def candidates(g: Graph, a: dict | None = None) -> dict:
-    rows = [analyse_task(g, t, a) for t in g.tasks()]
+def candidates(g: Graph, a: dict | None = None, shadows: dict | None = None) -> dict:
+    rows = [analyse_task(g, t, a, shadows) for t in g.tasks()]
     rows.sort(key=lambda r: (r["score"] is None, -(r["score"] or 0), r["name"]))
 
     roles = []
@@ -247,38 +257,52 @@ def candidates(g: Graph, a: dict | None = None) -> dict:
     }
 
 
-def checks(g: Graph, task: Node, signoff: dict | None = None) -> list[dict]:
-    """Where the five definition-of-done checks stand for one task."""
-    touching = g.handoffs_out(task.id) + g.handoffs_in(task.id)
-    open_edges = [h for h in touching if h.status in ("one_side", "disputed")]
-    if not touching:
-        agreement = "No handoffs yet"
-    elif open_edges:
-        agreement = f"{len(open_edges)} open"
-    else:
-        agreement = "Passed"
-
-    props = g.props(task.id)
-    record, reported = props.get("rework_rate_record"), props.get("exception_rate_reported")
-    if record is not None and reported is not None:
-        reconcile = f"Log shows rework in {round(record * 100)}% of cases; {round(reported * 100)}% of people recall one"
-    else:
-        reconcile = "Not enough data"
-
-    return [
-        {"name": "Both sides agree on handoffs", "status": agreement, "done": agreement == "Passed"},
-        {"name": "Answers match the system log", "status": reconcile, "done": False},
-        {"name": "Outsider can follow the map", "status": "Not started", "done": False},
-        {"name": "Shadow run error rate", "status": "Not started", "done": False},
-        {"name": "Finance signed off costs",
-         "status": f"Signed off by {signoff['name']} on {signoff['at'][:10]}" if signoff else "Waiting",
-         "done": bool(signoff)},
-    ]
+CAUSE_WORDS = {"missing": "information was missing", "wrong": "information was wrong",
+               "late": "it arrived late", "other": "something else"}
 
 
-def process_map(g: Graph, people_answering: int, a: dict | None = None) -> dict:
+def guide(g: Graph) -> list[dict]:
+    """The process as someone outside the team would need it written down, in flow order."""
     level = g.flow_levels()
-    analysed = {t.id: analyse_task(g, t, a) for t in g.tasks()}
+    live = [h for h in g.handoffs() if h.status != "disputed"]
+    fed = {h.dst for h in live}
+    # Tasks something feeds, in flow order. A task that starts a chain goes just before the
+    # first step it feeds, so each chain reads together. Tasks tied to nothing go last.
+    order = sorted((t for t in g.tasks() if t.id in fed), key=lambda t: (level[t.id], t.name))
+    loose = []
+    for t in sorted((t for t in g.tasks() if t.id not in fed), key=lambda t: t.name, reverse=True):
+        targets = [i for i, o in enumerate(order) if any(h.src == t.id and h.dst == o.id for h in live)]
+        if targets:
+            order.insert(min(targets), t)
+        else:
+            loose.insert(0, t)
+    steps = []
+    for t in order + loose:
+        props = g.props(t.id)
+        causes = props.get("exception_causes") or {}
+        steps.append({
+            "id": t.id,
+            "name": t.name,
+            "also_called": g.also_called(t.id),
+            "department": props.get("department"),
+            "roles": [r.name for r in g.roles_of_task(t.id)],
+            "system": props.get("system"),
+            "frequency": frequency_label(props.get("runs_per_month")),
+            "minutes_per_run": props.get("minutes_per_run"),
+            "comes_from": [{"task": g.nodes[h.src].name, "status": h.status} for h in g.handoffs_in(t.id) if h.status != "disputed"],
+            "goes_to": [{"task": g.nodes[h.dst].name, "status": h.status} for h in g.handoffs_out(t.id) if h.status != "disputed"],
+            "ends_here": bool(props.get("terminal")),
+            "sign_off_required": props.get("sign_off_required"),
+            "needs_judgment": props.get("needs_judgment"),
+            "goes_wrong": [CAUSE_WORDS.get(c, c) for c, _ in sorted(causes.items(), key=lambda kv: -kv[1])],
+            "only_one_person": bool(g.role_of_task(t.id) and g.role_of_task(t.id).props.get("people") == 1),
+        })
+    return steps
+
+
+def process_map(g: Graph, people_answering: int, a: dict | None = None, shadows: dict | None = None) -> dict:
+    level = g.flow_levels()
+    analysed = {t.id: analyse_task(g, t, a, shadows) for t in g.tasks()}
     def freed(a: dict) -> float:
         return a["options"][a["recommendation"]["option"]]["hours_freed"] or 0
 

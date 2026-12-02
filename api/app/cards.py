@@ -26,6 +26,7 @@ from . import analysis, similar
 from .graph import Graph, answers_of
 from .models import Answer, Edge, Node, Person
 from .seed_import import slug
+from .validation import VOLUME_BRACKETS
 from .settings import approved_wording, suggested_pairs
 
 HANDOFF_OPTION_LIMIT = 5
@@ -67,6 +68,7 @@ BASE = {
     "frequency": 40,
     "rubric": 40,
     "exception": 40,
+    "volume_check": 20,       # a cross-check against the log, once the inputs are in
     "pairwise": 10,
 }
 
@@ -341,6 +343,21 @@ def build_cards(g: Graph, person: Person, answers: dict[str, dict],
                 records=f"{label} on {t.name}",
             ), t, votes)
 
+    # --- stated volume, to hold against this person's own logged volume -----------------
+    for t in my_tasks:
+        if person.id in (g.props(t.id).get("runs_by_person") or {}):
+            add(Card(
+                key=f"volume_check|{t.id}",
+                kind="select",
+                chip=g.props(t.id).get("department", ""),
+                tag="Check against records",
+                source="Your answer is compared with what the system log shows, to see how far answers can be trusted.",
+                question=f"About how often do you do “{t.name}”?",
+                hint="Pick the closest.",
+                records=f"stated volume on {t.name}",
+                options=_opts([(value, label) for value, label, _, _ in VOLUME_BRACKETS]),
+            ))
+
     # --- which of two takes longer: only where this person's own answers cannot tell ----
     timed = [(t, _value(answers, f"duration|{t.id}")) for t in my_tasks]
     same_bucket = [(a, b) for (a, da), (b, db) in combinations(timed, 2) if da is not None and da == db]
@@ -448,6 +465,13 @@ def _write_frequency(session, g, person, parts, value) -> str:
     return f"frequency on {task.name}"
 
 
+def _write_volume_check(session, g, person, parts, value) -> str:
+    task = g.nodes[parts[1]]
+    votes = {**task.props.get("volume_answers", {}), person.id: int(value)}
+    task.props = {**task.props, "volume_answers": votes}
+    return f"stated volume on {task.name}"
+
+
 def _write_system(session, g, person, parts, value) -> str:
     task = g.nodes[parts[1]]
     outside = value == NO_SYSTEM
@@ -540,6 +564,7 @@ WRITERS = {
     "duration": _write_duration,
     "frequency": _write_frequency,
     "system": _write_system,
+    "volume_check": _write_volume_check,
     "exception": _write_exception,
     "exception_cause": _write_exception_cause,
     "rubric": _write_rubric,

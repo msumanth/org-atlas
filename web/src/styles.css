@@ -161,3 +161,19 @@ input[type="file"] { font-size: 14px; }
 .spec-title { font-size: 14px; font-weight: 600; }
 .panel li { margin: 4px 0; line-height: 1.5; }
 .two-texts { display: flex; flex-direction: column; gap: 4px; }
+a.button { min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-weight: 500; font-size: 14px; text-decoration: none; }
+.check-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.done-yes { background: var(--accent); color: #fff; }
+.done-no { background: var(--ground); color: #3f4753; border: 1px dashed var(--muted); }
+.pick-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 16px; }
+fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset.field legend { padding: 0; margin-bottom: 6px; }
+.guide-step { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px 24px; display: flex; flex-direction: column; gap: 8px; break-inside: avoid; }
+.guide-step h2 { font-family: var(--display); font-size: 20px; }
+.guide-step dl { display: grid; grid-template-columns: minmax(140px, max-content) 1fr; gap: 6px 16px; font-size: 14px; }
+.guide-step dt { color: var(--muted); }
+@media print {
+  .side, .no-print, button { display: none !important; }
+  body, .shell { background: #fff; }
+  .content { padding: 0; }
+}

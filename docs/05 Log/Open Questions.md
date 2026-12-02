@@ -62,6 +62,14 @@ See [[AI Layer#Simplified or missing]].
 - [ ] Should requests to the model be logged so there is a record of what left the organization?
 - [ ] Should typed task names be screened before they are sent?
 
+## Raised by validation
+
+See [[Validation and Reports#Simplified or missing]].
+
+- [ ] How can the time people give be verified, since the log cannot do it? Sampling with a stopwatch, system timestamps for start and end, or something else?
+- [ ] Should a recommendation be held back until its checks hold?
+- [ ] Is 30 cases the right minimum for a shadow run, and should it depend on how often the task happens?
+
 ## People and data
 
 - [ ] What are respondents told about the purpose of the tool? The first-run notice now exists to carry it ([[Pilot Readiness#The first-run notice]]); the wording is still to be written. See [[Question Feed#What respondents are told]].

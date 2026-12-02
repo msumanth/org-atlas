@@ -1,0 +1,15 @@
+# PostgreSQL for local development. Sample credentials, not for anything real.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: orgatlas
+      POSTGRES_PASSWORD: orgatlas
+      POSTGRES_DB: orgatlas
+    ports:
+      - "5432:5432"
+    volumes:
+      - orgatlas-db:/var/lib/postgresql/data
+
+volumes:
+  orgatlas-db:

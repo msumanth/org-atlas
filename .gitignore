@@ -1,12 +1,22 @@
 # macOS
 .DS_Store
 
-# Obsidian: keep shared settings, ignore per-machine state
-.obsidian/workspace.json
-.obsidian/workspace-mobile.json
-.obsidian/cache
+# Obsidian (the vault is docs/): keep shared settings, ignore per-machine state
+**/.obsidian/workspace.json
+**/.obsidian/workspace-mobile.json
+**/.obsidian/cache
 .trash/
 
-# Never commit organization data
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Web
+node_modules/
+web/dist/
+
+# Never commit organization data. Only api/seed/sample (invented) belongs in the repo.
 data/
 *.env

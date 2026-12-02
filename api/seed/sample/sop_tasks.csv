@@ -1,0 +1,4 @@
+task,role,system,frequency
+Send approved PO list,Buyer,Email,weekly
+Answer mismatch query,Buyer,Chat,
+Reconcile bank statement,Treasury analyst,ERP,monthly

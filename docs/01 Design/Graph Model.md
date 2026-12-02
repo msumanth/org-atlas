@@ -63,4 +63,4 @@ Two people will call the same thing by different names ("invoice batch", "AP fil
 
 ## Storage
 
-Property graph. Neo4j is the working assumption; not yet decided. Tracked in [[Open Questions]].
+The first build stores the graph in PostgreSQL as two tables, nodes and edges, with properties as JSON. See [[First Build]]. A graph database remains an option if traversal queries outgrow it.

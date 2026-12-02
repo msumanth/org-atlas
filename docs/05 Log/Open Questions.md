@@ -19,11 +19,20 @@ Things not yet decided. Move an item to [[Decisions]] when it is settled.
 ## Design
 
 - [ ] Is "1-3-1" correctly read as one problem, three options, one recommendation? See [[1-3-1 Candidate Template]].
-- [ ] Graph store: Neo4j or something else? See [[Graph Model#Storage]].
-- [ ] What is the feed built as: mobile web, native app, or inside a chat tool people already use? See [[Question Feed]]. The mockups in [[Screens]] assume a phone.
+- [x] Graph store: PostgreSQL tables for the first build. See [[Decisions]].
+- [ ] What is the feed built as in the end: mobile web (what the first build uses), native app, or inside a chat tool people already use? See [[Question Feed]]. The mockups in [[Screens]] assume a phone.
 - [ ] Which of the screens listed under [[Screens#Not drawn yet]] are needed before the pilot?
 - [ ] Rubric scale and weights for [[Automation Scoring]].
 - [ ] Discount rate, and whether costs of reducing a role are included in the [[Cost Model]].
+
+## Raised by the first build
+
+See [[First Build#Simplified or missing]].
+
+- [ ] Who agrees the placeholder numbers in `api/app/assumptions.py` (build cost, run cost, share of hours freed, thresholds)?
+- [ ] How do people sign in, and who may see the result views?
+- [ ] How does a task get into the graph when no log and no written procedure lists it?
+- [ ] Should approvals become Decision nodes now, or stay as tasks until the pilot needs them?
 
 ## People and data
 

@@ -12,6 +12,11 @@ Newest first. Each entry: what was decided, and why.
 
 ## 2026-12-01
 
+- **Third phase: a smarter feed.** People can add tasks, two names for the same work can be merged, a comparison card was added, and the next card is ranked. See [[Smarter Feed]].
+- **Merging never deletes.** Two names confirmed as the same work are folded together when read; both stay stored.
+- **Two names are the same only when every team that does either one agrees**, and one no keeps them apart.
+- **Adding a task is the one card that makes two writes** (the task and who does it). Every other card still makes one.
+- **A yes-or-no question about a task stops being asked once two colleagues agree and nobody disagrees.**
 - **Second phase: pilot readiness.** Sign-in, importing real records, editable assumptions. See [[Pilot Readiness]].
 - **Respondents sign in with a personal link, no password.** Enough for a small pilot. Single sign-on is left for a wider rollout.
 - **Result pages are for administrators only, for now.** Respondents see their own feed and nothing else. A working default, still listed in [[Open Questions]].

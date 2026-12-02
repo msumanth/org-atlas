@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type TouchEvent } from "react";
-import { api, type FeedState } from "../api";
+import { ApiError, api, type FeedState } from "../api";
 import { useSession } from "../session";
 import Landing from "./Landing";
 
@@ -66,6 +66,7 @@ function Cards() {
   const [status, setStatus] = useState("Swipe or tap to answer");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [text, setText] = useState("");
   const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
@@ -82,10 +83,12 @@ function Cards() {
       try {
         const next = await api.answer(card.key, value, skip);
         setState(next);
+        setText("");
         setStatus(skip ? "Skipped" : `Saved: ${next.saved}`);
       } catch (e) {
         setError((e as Error).message);
-        api.nextCard().then(setState).catch(() => undefined);
+        // A rejected entry (a task name that is too short, say) keeps the card; anything else reloads it.
+        if (!(e instanceof ApiError && e.status === 422)) api.nextCard().then(setState).catch(() => undefined);
       } finally {
         setBusy(false);
       }
@@ -95,11 +98,15 @@ function Cards() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!card) return;
+      if (!card || (event.target as HTMLElement).tagName === "INPUT") return;
       if (event.key === "ArrowUp") void send(null, true);
-      if (card.kind !== "yesno") return;
-      if (event.key === "ArrowRight") void send(true);
-      if (event.key === "ArrowLeft") void send(false);
+      if (card.kind === "yesno") {
+        if (event.key === "ArrowRight") void send(true);
+        if (event.key === "ArrowLeft") void send(false);
+      } else if (card.kind === "pair") {
+        if (event.key === "ArrowLeft") void send(card.options[0].value);
+        if (event.key === "ArrowRight") void send(card.options[1].value);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -149,6 +156,26 @@ function Cards() {
               <p className="muted small">{card.source}</p>
               <h1>{card.question}</h1>
               <p>{card.hint}</p>
+              {card.kind === "text" && (
+                <form
+                  className="options"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void send(text);
+                  }}
+                >
+                  <input
+                    aria-label="Name of the task"
+                    value={text}
+                    maxLength={card.max_length || undefined}
+                    onChange={(e) => setText(e.target.value)}
+                    placeholder="For example: chase late deliveries"
+                  />
+                  <button type="submit" className="primary" disabled={busy || !text.trim()}>
+                    Add it
+                  </button>
+                </form>
+              )}
               {card.kind === "select" && (
                 <div className="options">
                   {card.options.map((option) => (
@@ -159,11 +186,27 @@ function Cards() {
                 </div>
               )}
               <div className="spacer" />
+              {card.why && <p className="why">{card.why}</p>}
               <div className="records">
                 <span className="label">Your answer records</span>
                 <span>{card.records}</span>
               </div>
             </article>
+
+            {card.kind === "pair" && (
+              <div className="yesno">
+                {card.options.map((option) => (
+                  <button key={option.value} type="button" className="no" disabled={busy} onClick={() => send(option.value)}>
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {card.kind === "text" && (
+              <button type="button" className="primary big ghost" disabled={busy} onClick={() => send(null)}>
+                {card.none_label}
+              </button>
+            )}
 
             {card.kind === "yesno" && (
               <div className="yesno">
@@ -175,9 +218,11 @@ function Cards() {
                 </button>
               </div>
             )}
-            <button type="button" className="skip" disabled={busy} onClick={() => send(null, true)}>
-              <Chevron direction="up" /> Not me, skip
-            </button>
+            {card.kind !== "text" && (
+              <button type="button" className="skip" disabled={busy} onClick={() => send(null, true)}>
+                <Chevron direction="up" /> Not me, skip
+              </button>
+            )}
           </>
         ) : (
           <article className="card done">

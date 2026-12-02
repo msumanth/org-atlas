@@ -49,6 +49,6 @@ The three screens share a side menu and link to each other.
 
 - [ ] What a respondent sees about their own work ("My work")
 - [x] First-run screen: what people are told about the purpose of the tool (built, not mocked up; see [[Pilot Readiness]])
-- [ ] The merge card ("Is *AP file* the same as *invoice batch*?")
-- [ ] Pairwise card ("Which takes longer?")
+- [x] The merge card ("Is *AP file* the same as *invoice batch*?") (built, not mocked up; see [[Smarter Feed]])
+- [x] Pairwise card ("Which takes longer?") (built, not mocked up; see [[Smarter Feed]])
 - [ ] Shadow run results

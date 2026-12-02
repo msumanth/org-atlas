@@ -22,28 +22,28 @@ def frequency_label(runs: float | None) -> str:
     return "rarely"
 
 
-def hours_per_month(task: Node) -> float | None:
-    runs, minutes = task.props.get("runs_per_month"), task.props.get("minutes_per_run")
+def hours_per_month(props: dict) -> float | None:
+    runs, minutes = props.get("runs_per_month"), props.get("minutes_per_run")
     if runs is None or minutes is None:
         return None
     return round(runs * minutes / 60, 1)
 
 
-def automation_score(task: Node) -> int | None:
-    known = {k: task.props.get(k) for k in A.RUBRIC_GOOD if task.props.get(k) is not None}
+def automation_score(props: dict) -> int | None:
+    known = {k: props.get(k) for k in A.RUBRIC_GOOD if props.get(k) is not None}
     if len(known) < A.MIN_RUBRIC_ANSWERS:
         return None
     points = sum(1 for k, v in known.items() if v == A.RUBRIC_GOOD[k])
     return round(100 * points / len(known))
 
 
-def missing_inputs(task: Node) -> list[str]:
+def missing_inputs(props: dict) -> list[str]:
     missing = []
-    if task.props.get("runs_per_month") is None:
+    if props.get("runs_per_month") is None:
         missing.append("how often it happens")
-    if task.props.get("minutes_per_run") is None:
+    if props.get("minutes_per_run") is None:
         missing.append("how long it takes")
-    answered = sum(1 for k in A.RUBRIC_GOOD if task.props.get(k) is not None)
+    answered = sum(1 for k in A.RUBRIC_GOOD if props.get(k) is not None)
     if answered < A.MIN_RUBRIC_ANSWERS:
         missing.append(f"{A.MIN_RUBRIC_ANSWERS - answered} more answers about the task")
     return missing
@@ -51,7 +51,7 @@ def missing_inputs(task: Node) -> list[str]:
 
 def blast_radius(g: Graph, task: Node) -> dict:
     down = g.downstream(task.id)
-    teams = {task.props.get("department")} | {t.props.get("department") for t in down}
+    teams = {g.props(task.id).get("department")} | {g.props(t.id).get("department") for t in down}
     teams.discard(None)
     return {
         "tasks": [t.name for t in down],
@@ -70,11 +70,12 @@ def risk_label(score: int) -> str:
 
 
 def fmea(g: Graph, task: Node, option: str) -> dict:
+    props = g.props(task.id)
     down = len(g.downstream(task.id))
-    severity = min(10, 3 + 2 * down + (2 if task.props.get("sign_off_required") else 0))
+    severity = min(10, 3 + 2 * down + (2 if props.get("sign_off_required") else 0))
 
-    record_rate = task.props.get("rework_rate_record")
-    reported = task.props.get("exception_rate_reported")
+    record_rate = props.get("rework_rate_record")
+    reported = props.get("exception_rate_reported")
     if record_rate is not None:
         occurrence = min(10, 1 + round(record_rate * 30))
     elif reported is not None:
@@ -82,7 +83,7 @@ def fmea(g: Graph, task: Node, option: str) -> dict:
     else:
         occurrence = A.OCCURRENCE_UNKNOWN
 
-    detection = A.DETECTION[task.props.get("error_tolerant")]
+    detection = A.DETECTION[props.get("error_tolerant")]
     if option == "assist":
         detection = max(1, detection - A.DETECTION_REVIEW_BONUS)
     elif option == "leave":
@@ -122,19 +123,19 @@ def option_numbers(g: Graph, task: Node, option: str, hours: float | None, rate:
     return out
 
 
-def recommend(task: Node, score: int | None, hours: float | None, options: dict, a: dict) -> dict:
-    missing = missing_inputs(task)
+def recommend(props: dict, score: int | None, hours: float | None, options: dict, a: dict) -> dict:
+    missing = missing_inputs(props)
     if options["assist"]["hours_freed"] is None and not missing:
         missing = ["a loaded hourly rate for the role"]
     if missing:
         return {"option": None, "reason": "Not enough answers yet. Still needed: " + ", ".join(missing) + "."}
     full, assist = options["full"], options["assist"]
-    if task.props.get("sign_off_required"):
+    if props.get("sign_off_required"):
         return {"option": "leave", "reason": "A named person has to sign this off, so it stays with a person."}
     if score < a["score_leave_below"]:
         return {"option": "leave",
                 "reason": "Too much of this task depends on judgment or unstructured inputs to automate yet."}
-    if (score >= a["score_full_from"] and task.props.get("error_tolerant")
+    if (score >= a["score_full_from"] and props.get("error_tolerant")
             and full["risk"]["score"] < a["risk_full_below"] and full["payback_months"]):
         return {"option": "full",
                 "reason": f"Inputs are structured, the rules are explicit, mistakes are easy to spot, "
@@ -146,31 +147,52 @@ def recommend(task: Node, score: int | None, hours: float | None, options: dict,
     return {"option": "leave", "reason": f"At {hours} hours a month it does not pay back the build cost."}
 
 
+def time_conflicts(g: Graph) -> dict[str, list[str]]:
+    """Where people's "which takes longer" answers contradict the minutes they gave."""
+    out: dict[str, list[str]] = {}
+    for e in g.edges_of("longer_than"):
+        if e.status != "confirmed":
+            continue
+        longer = g.canon(e.props["longer"])
+        shorter = g.canon(e.dst if e.props["longer"] == e.src else e.src)
+        a, b = g.props(longer).get("minutes_per_run"), g.props(shorter).get("minutes_per_run")
+        if a is not None and b is not None and a < b:
+            names = (g.nodes[longer].name, g.nodes[shorter].name)
+            text = f"People say “{names[0]}” takes longer than “{names[1]}”, but the minutes given say the opposite."
+            out.setdefault(longer, []).append(text)
+            out.setdefault(shorter, []).append(text)
+    return out
+
+
 def analyse_task(g: Graph, task: Node, a: dict | None = None) -> dict:
     a = a or A.DEFAULTS
+    props = g.props(task.id)
     role = g.role_of_task(task.id)
     rate = role.props.get("hourly_rate") if role else None
-    hours = hours_per_month(task)
-    score = automation_score(task)
+    hours = hours_per_month(props)
+    score = automation_score(props)
     options = {key: option_numbers(g, task, key, hours, rate, a) for key in A.OPTION_LABELS}
-    rec = recommend(task, score, hours, options, a)
+    rec = recommend(props, score, hours, options, a)
     return {
         "id": task.id,
         "name": task.name,
+        "also_called": g.also_called(task.id),
+        "origin": props.get("origin"),
         "role": role.name if role else None,
-        "department": task.props.get("department"),
-        "system": task.props.get("system"),
-        "frequency": frequency_label(task.props.get("runs_per_month")),
-        "runs_per_month": task.props.get("runs_per_month"),
-        "minutes_per_run": task.props.get("minutes_per_run"),
+        "department": props.get("department"),
+        "system": props.get("system"),
+        "frequency": frequency_label(props.get("runs_per_month")),
+        "runs_per_month": props.get("runs_per_month"),
+        "minutes_per_run": props.get("minutes_per_run"),
         "hours_per_month": hours,
         "hourly_rate": rate,
         "score": score,
-        "rework_rate_record": task.props.get("rework_rate_record"),
-        "exception_rate_reported": task.props.get("exception_rate_reported"),
+        "rework_rate_record": props.get("rework_rate_record"),
+        "exception_rate_reported": props.get("exception_rate_reported"),
         "blast_radius": blast_radius(g, task),
         "single_person": bool(role and role.props.get("people") == 1),
-        "outside_system": bool(task.props.get("outside_system")),
+        "outside_system": bool(props.get("outside_system")),
+        "time_conflicts": time_conflicts(g).get(task.id, []),
         "options": options,
         "recommendation": rec,
     }
@@ -228,7 +250,7 @@ def candidates(g: Graph, a: dict | None = None) -> dict:
 def checks(g: Graph, task: Node, signoff: dict | None = None) -> list[dict]:
     """Where the five definition-of-done checks stand for one task."""
     touching = g.handoffs_out(task.id) + g.handoffs_in(task.id)
-    open_edges = [e for e in touching if e.status in ("one_side", "disputed")]
+    open_edges = [h for h in touching if h.status in ("one_side", "disputed")]
     if not touching:
         agreement = "No handoffs yet"
     elif open_edges:
@@ -236,7 +258,8 @@ def checks(g: Graph, task: Node, signoff: dict | None = None) -> list[dict]:
     else:
         agreement = "Passed"
 
-    record, reported = task.props.get("rework_rate_record"), task.props.get("exception_rate_reported")
+    props = g.props(task.id)
+    record, reported = props.get("rework_rate_record"), props.get("exception_rate_reported")
     if record is not None and reported is not None:
         reconcile = f"Log shows rework in {round(record * 100)}% of cases; {round(reported * 100)}% of people recall one"
     else:
@@ -261,7 +284,7 @@ def process_map(g: Graph, people_answering: int, a: dict | None = None) -> dict:
 
     scored = [a for a in analysed.values() if a["recommendation"]["option"] in ("full", "assist")]
     top = max(scored, key=freed)["id"] if scored else None
-    linked = {(e.src, e.dst) for e in g.edges_of("hands_off_to") if e.status != "disputed"}
+    linked = {(h.src, h.dst) for h in g.handoffs() if h.status != "disputed"}
 
     # Within a lane, tasks that hand off to each other come first, in flow order.
     chained = {x for a, b in linked if analysed[a]["department"] == analysed[b]["department"] for x in (a, b)}
@@ -279,6 +302,8 @@ def process_map(g: Graph, people_answering: int, a: dict | None = None) -> dict:
             "outside_system": a["outside_system"],
             "single_person": a["single_person"],
             "top_candidate": t.id == top,
+            "added_by_person": a["origin"] == "reported",
+            "also_called": a["also_called"],
             "follows_previous": bool(lane) and (lane[-1]["id"], t.id) in linked,
             "level": level[t.id],
         })
@@ -291,22 +316,30 @@ def process_map(g: Graph, people_answering: int, a: dict | None = None) -> dict:
         "disputed": "The two sides disagree",
     }
     handoffs = []
-    for e in g.edges_of("hands_off_to"):
-        src, dst = g.nodes[e.src], g.nodes[e.dst]
+    for h in g.handoffs():
+        src, dst = g.nodes[h.src], g.nodes[h.dst]
+        src_dept, dst_dept = g.props(h.src).get("department"), g.props(h.dst).get("department")
         handoffs.append({
             "from": src.name,
-            "from_department": src.props.get("department"),
+            "from_department": src_dept,
             "to": dst.name,
-            "to_department": dst.props.get("department"),
-            "status": e.status,
-            "how_we_know": how[e.status],
-            "cross_team": src.props.get("department") != dst.props.get("department"),
+            "to_department": dst_dept,
+            "status": h.status,
+            "how_we_know": how[h.status],
+            "cross_team": src_dept != dst_dept,
         })
+    same_names = [{
+        "a": g.nodes[e.src].name,
+        "b": g.nodes[e.dst].name,
+        "status": {"confirmed": "Same work, shown as one", "disputed": "People disagree, kept apart",
+                   "one_side": "Waiting on the other team"}[e.status],
+    } for e in g.edges_of("same_as")]
     cross = [h for h in handoffs if h["cross_team"]]
 
     return {
         "lanes": [{"department": d, "tasks": tasks} for d, tasks in ordered],
         "handoffs": handoffs,
+        "same_names": same_names,
         "stats": {
             "tasks_mapped": len(analysed),
             "cross_team_handoffs": len(cross),

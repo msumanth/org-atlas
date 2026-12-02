@@ -32,7 +32,7 @@ See [[First Build#Simplified or missing]].
 - [ ] Who agrees the placeholder numbers (build cost, run cost, share of hours freed, thresholds)? They can now be edited and signed off on the Assumptions page.
 - [x] How do people sign in? Personal links for the pilot. See [[Pilot Readiness]].
 - [ ] Who may see the result pages? Administrators only for now. Should respondents see what the system holds about their own work?
-- [ ] How does a task get into the graph when no log and no written procedure lists it?
+- [x] How does a task get into the graph when no log and no written procedure lists it? People add it through the feed. See [[Smarter Feed]].
 - [ ] Should approvals become Decision nodes now, or stay as tasks until the pilot needs them?
 
 ## Raised by pilot readiness
@@ -43,6 +43,15 @@ See [[Pilot Readiness#Not ready yet]].
 - [ ] Should a corrected import be able to keep the answers already collected?
 - [ ] How long are answers kept, and how does one person's data get exported or deleted?
 - [ ] Should individual answers be stored against a person at all, or only the combined result?
+
+## Raised by the smarter feed
+
+See [[Smarter Feed#Simplified or missing]].
+
+- [ ] Should someone review task names people type before colleagues are asked about them?
+- [ ] How is a wrong merge undone, and by whom?
+- [ ] Are the ranking points right? They are judgment calls and no real feed has tested them.
+- [ ] Is two agreeing colleagues the right bar for dropping a question, or should it scale with team size?
 
 ## People and data
 

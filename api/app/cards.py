@@ -1,22 +1,38 @@
 """The question feed: rules find a gap in the graph, a template words the card.
 
-Two promises this module keeps:
+Promises this module keeps:
 
-1. Every card writes exactly one edge or one property (see WRITERS).
+1. Every card writes exactly one edge or one property (see WRITERS). The one
+   exception is adding a task nobody had listed: that writes the task and the
+   edge tying it to the person's role, because a task cannot exist here
+   without someone who does it.
 2. A handoff one person reports becomes a confirmation card for the other
-   side. It is only "confirmed" when both agree.
+   side. It is only "confirmed" when both agree. Two names are only treated
+   as the same work when every team that does either one agrees.
+3. The next card is the one that would settle the most (see `rank`), and a
+   question enough colleagues have already agreed on is not asked again.
 
 No language model is involved. Card keys are "<rule>|<target id>[|<extra>]".
 """
+import re
 from dataclasses import asdict, dataclass, field
+from itertools import combinations
+from math import log10
 from statistics import mean
 
 from sqlalchemy.orm import Session
 
+from . import analysis, similar
 from .graph import Graph, answers_of
-from .models import Answer, Edge, Person
+from .models import Answer, Edge, Node, Person
+from .seed_import import slug
 
 HANDOFF_OPTION_LIMIT = 5
+MAX_TASKS_ADDED_PER_PERSON = 5
+MAX_PAIR_CARDS_PER_PERSON = 3
+TASK_NAME_MIN, TASK_NAME_MAX = 3, 60
+# A yes/no about a task is not asked again once this many colleagues agree and nobody disagrees.
+SETTLED_BY = 2
 
 DURATION_OPTIONS = [("3", "Under 5 minutes"), ("10", "5 to 15 minutes"), ("30", "15 to 60 minutes"), ("90", "Over an hour")]
 FREQUENCY_OPTIONS = [("21", "Every day"), ("4", "Every week"), ("1", "Every month"), ("0.25", "Less often")]
@@ -26,6 +42,7 @@ CAUSE_OPTIONS = [
     ("late", "It arrived late"),
     ("other", "Something else"),
 ]
+NO_SYSTEM = "outside"
 # property, question, what a "yes" means in words for the records line
 RUBRIC = [
     ("structured_inputs", "does everything you need arrive in a system or a fixed form?", "structured inputs"),
@@ -35,6 +52,23 @@ RUBRIC = [
     ("error_tolerant", "if it is done wrong, is that easy to spot and undo?", "error tolerance"),
 ]
 
+# Where each kind of card starts in the queue. Gaps between tiers are wider than
+# the most the bonuses in `rank` can add, so a tier is never overtaken from below.
+BASE = {
+    "exception_cause": 300,   # a follow-up comes straight after the answer that raised it
+    "confirm_handoff": 200,   # someone is waiting on this person
+    "confirm_performs": 150,
+    "missing_task": 140,      # find missing work early, while there is time to ask about it
+    "merge": 130,
+    "handoff_next": 110,
+    "system": 100,
+    "duration": 40,           # the "inputs" tier: ordered among themselves by `rank`
+    "frequency": 40,
+    "rubric": 40,
+    "exception": 40,
+    "pairwise": 10,
+}
+
 
 class CardNotAvailable(Exception):
     pass
@@ -43,15 +77,18 @@ class CardNotAvailable(Exception):
 @dataclass
 class Card:
     key: str
-    kind: str  # "yesno" or "select"
+    kind: str  # "yesno", "select", "pair" (two options, pick one) or "text"
     chip: str
     tag: str
     source: str
     question: str
     hint: str
     records: str
-    priority: int
+    priority: float = 0
+    why: str = ""  # shown to the person: why this card, now
     options: list[dict] = field(default_factory=list)
+    none_label: str = ""  # text cards: the button that means "nothing to add"
+    max_length: int = 0
 
     def public(self) -> dict:
         data = asdict(self)
@@ -63,65 +100,142 @@ def _opts(pairs) -> list[dict]:
     return [{"value": v, "label": label} for v, label in pairs]
 
 
-def _yes(answers: dict, key: str) -> bool | None:
+def _value(answers: dict, key: str):
     value = answers.get(key)
     return None if value is None or value.get("skip") else value.get("value")
 
 
+def _settled(votes: dict, person_id: str) -> bool:
+    others = [v for pid, v in votes.items() if pid != person_id]
+    return len(others) >= SETTLED_BY and len(set(others)) == 1
+
+
+def rank(g: Graph, card: Card, task: Node | None, votes: dict | None = None) -> tuple[float, str]:
+    """How much answering this card would settle, and a line saying why.
+
+    On top of the card type's starting point:
+      +20  the answer is one of the things still missing before the task can get a recommendation
+      +2   per task downstream of this one (up to 10): mistakes here travel further
+      +0-5 by how often the task happens
+      +15  colleagues have answered this differently, so this answer breaks a tie
+    """
+    rule = card.key.split("|")[0]
+    points = float(BASE[rule])
+    why = ""
+    if task is None:
+        return points, why
+    props = g.props(task.id)
+
+    blocking = {
+        "duration": props.get("minutes_per_run") is None,
+        "frequency": props.get("runs_per_month") is None,
+        "rubric": sum(1 for k, _, _ in RUBRIC if props.get(k) is not None) < analysis.A.MIN_RUBRIC_ANSWERS,
+    }.get(rule, False)
+    if blocking:
+        points += 20
+        why = f"Needed before “{task.name}” can get a recommendation."
+    points += min(len(g.downstream(task.id)), 5) * 2
+    runs = props.get("runs_per_month")
+    if runs:
+        points += min(5.0, max(0.0, log10(runs) * 2))
+    if votes and len(set(votes.values())) > 1:
+        points += 15
+        why = "Your colleagues answered this differently."
+    return points, why
+
+
 def build_cards(g: Graph, person: Person, answers: dict[str, dict]) -> list[Card]:
     role = g.nodes[person.role_id]
+    my_tasks = g.tasks_of_role(role.id)
+    mine = {t.id for t in my_tasks}
     cards: list[Card] = []
 
-    # Handoffs someone else reported that touch this person's work.
-    my_tasks = {t.id for t in g.tasks_of_role(role.id)}
-    for e in g.edges_of("hands_off_to"):
+    def add(card: Card, task: Node | None = None, votes: dict | None = None) -> None:
+        card.priority, card.why = rank(g, card, task, votes)
+        cards.append(card)
+
+    # --- handoffs someone else reported that touch this person's work ------------
+    for h in g.handoffs():
+        e = h.edge
         if e.status != "one_side" or e.reported_by == person.id:
             continue
         reporter = g.people.get(e.reported_by)
         # Only the other side may confirm: the end the reporter's role does not
         # perform. If one role does both ends, a different person in that role.
         reporter_role = reporter.role_id if reporter else None
-        other_ends = [x for x in (e.src, e.dst) if (g.role_of_task(x) or role).id != reporter_role]
+        other_ends = [x for x in (h.src, h.dst) if (g.role_of_task(x) or role).id != reporter_role]
         if other_ends:
-            if not my_tasks.intersection(other_ends):
+            if not mine.intersection(other_ends):
                 continue
         elif person.role_id != reporter_role:
             continue
         who = reporter.name if reporter else "A colleague"
         dept = g.nodes[reporter.role_id].props.get("department", "") if reporter else ""
-        src, dst = g.nodes[e.src], g.nodes[e.dst]
-        cards.append(Card(
+        src, dst = g.nodes[h.src], g.nodes[h.dst]
+        add(Card(
             key=f"confirm_handoff|{e.id}",
             kind="yesno",
-            chip=" and ".join(dict.fromkeys([src.props.get("department", ""), dst.props.get("department", "")])),
+            chip=" and ".join(dict.fromkeys([g.props(h.src).get("department", ""), g.props(h.dst).get("department", "")])),
             tag="Confirm",
             source=f"{who} in {dept} answered this." if dept else f"{who} answered this.",
             question=f"{who} says the work goes from “{src.name}” to “{dst.name}”.",
             hint="True for you?",
             records=f"confirms hands-off-to: {src.name} to {dst.name}",
-            priority=100,
         ))
 
-    for t in g.tasks_of_role(role.id):
-        dept = t.props.get("department", "")
+    # --- two names that look like the same work ------------------------------------
+    for a, b in combinations(g.tasks(), 2):
+        if a.id not in mine and b.id not in mine:
+            continue
+        if similar.score(a.name, b.name) < similar.ASK_FROM:
+            continue
+        if any(h.status != "disputed" and {h.src, h.dst} == {a.id, b.id} for h in g.handoffs()):
+            continue  # one feeds the other: two steps, not two names
+        first, second = sorted((a.id, b.id))
+        edge = next((e for e in g.edges_of("same_as") if (e.src, e.dst) == (first, second)), None)
+        if edge and edge.status == "disputed":
+            continue  # someone has already said these are different
+        add(Card(
+            key=f"merge|{first}|{second}",
+            kind="yesno",
+            chip=g.props(a.id).get("department", ""),
+            tag="Same thing?",
+            source="These two names look alike.",
+            question=f"Are “{a.name}” and “{b.name}” the same piece of work?",
+            hint="Yes if they are two names for one thing. No if they are different jobs.",
+            records=f"same-as: {a.name} and {b.name}",
+        ))
+
+    # --- about each task this person's role does -------------------------------------
+    for t in my_tasks:
+        props = g.props(t.id)
+        dept = props.get("department", "")
         about = f"About the task: {t.name}."
-        if _yes(answers, f"confirm_performs|{t.id}") is False:
+        performs = g.performs_edge(role.id, t.id)
+        said = (performs.props.get("answers", {}) if performs else {}).get(person.id)
+        if said is False or _value(answers, f"confirm_performs|{t.id}") is False:
             continue  # they said it is not theirs: ask nothing more about it
 
-        cards.append(Card(
-            key=f"confirm_performs|{t.id}",
-            kind="yesno",
-            chip=dept,
-            tag="From records",
-            source=(f"The {t.props.get('system')} log shows this under your role last month."
-                    if t.props.get("origin") == "event_log" else "Listed for your role in the written procedures."),
-            question=f"You do “{t.name}”.",
-            hint="Is that right?",
-            records=f"performs: {role.name} to {t.name}",
-            priority=90,
-        ))
+        if said is None:
+            # Where the claim that this role does the task came from: a record, or a colleague.
+            from_record = performs is not None and performs.source == "record"
+            origin = props.get("origin") if from_record else "reported"
+            source = {
+                "event_log": f"The {props.get('system')} log shows this under your role last month.",
+                "sop": "Listed for your role in the written procedures.",
+            }.get(origin, "A colleague in your role said your role does this.")
+            add(Card(
+                key=f"confirm_performs|{t.id}",
+                kind="yesno",
+                chip=dept,
+                tag="From records" if origin in ("event_log", "sop") else "Added by a colleague",
+                source=source,
+                question=f"You do “{t.name}”.",
+                hint="Is that right?",
+                records=f"performs: {role.name} to {t.name}",
+            ), t)
 
-        if not g.handoffs_out(t.id) and not t.props.get("terminal"):
+        if not g.handoffs_out(t.id) and not props.get("terminal"):
             others = [o for o in g.tasks() if o.id != t.id]
             others.sort(key=lambda o: (
                 (g.role_of_task(o.id) or role).id == role.id,  # other teams first
@@ -133,7 +247,7 @@ def build_cards(g: Graph, person: Person, answers: dict[str, dict]) -> list[Card
                 for o in others[:HANDOFF_OPTION_LIMIT]
             ]
             options.append({"value": "end", "label": "It ends here"})
-            cards.append(Card(
+            add(Card(
                 key=f"handoff_next|{t.id}",
                 kind="select",
                 chip=dept,
@@ -142,11 +256,24 @@ def build_cards(g: Graph, person: Person, answers: dict[str, dict]) -> list[Card
                 question=f"After “{t.name}”, where does the work go next?",
                 hint="Pick one.",
                 records=f"hands-off-to: {t.name} to the next task",
-                priority=80,
                 options=options,
-            ))
+            ), t)
 
-        cards.append(Card(
+        if props.get("system") is None:
+            systems = sorted(n.name for n in g.nodes.values() if n.type == "system")
+            add(Card(
+                key=f"system|{t.id}",
+                kind="select",
+                chip=dept,
+                tag="Fill a gap",
+                source="This task was added by a person, so no record says where it is done.",
+                question=f"Where do you do “{t.name}”?",
+                hint="Pick one.",
+                records=f"system on {t.name}",
+                options=_opts([(name, name) for name in systems] + [(NO_SYSTEM, "Outside any system")]),
+            ), t)
+
+        add(Card(
             key=f"duration|{t.id}",
             kind="select",
             chip=dept,
@@ -155,12 +282,11 @@ def build_cards(g: Graph, person: Person, answers: dict[str, dict]) -> list[Card
             question=f"How long does one “{t.name}” usually take you?",
             hint="Pick the closest.",
             records=f"time per run on {t.name}",
-            priority=70,
             options=_opts(DURATION_OPTIONS),
-        ))
+        ), t, props.get("duration_answers"))
 
-        if t.props.get("runs_per_month") is None:
-            cards.append(Card(
+        if props.get("runs_per_month") is None:
+            add(Card(
                 key=f"frequency|{t.id}",
                 kind="select",
                 chip=dept,
@@ -169,11 +295,10 @@ def build_cards(g: Graph, person: Person, answers: dict[str, dict]) -> list[Card
                 question=f"How often do you do “{t.name}”?",
                 hint="Pick the closest.",
                 records=f"frequency on {t.name}",
-                priority=65,
                 options=_opts(FREQUENCY_OPTIONS),
-            ))
+            ), t)
 
-        cards.append(Card(
+        add(Card(
             key=f"exception|{t.id}",
             kind="yesno",
             chip=dept,
@@ -182,10 +307,9 @@ def build_cards(g: Graph, person: Person, answers: dict[str, dict]) -> list[Card
             question=f"Did “{t.name}” fail or need rework in the last month?",
             hint="Think of a specific time, not what usually happens.",
             records=f"exception rate on {t.name}",
-            priority=50,
-        ))
-        if _yes(answers, f"exception|{t.id}") is True:
-            cards.append(Card(
+        ), t)
+        if _value(answers, f"exception|{t.id}") is True:
+            add(Card(
                 key=f"exception_cause|{t.id}",
                 kind="select",
                 chip=dept,
@@ -194,12 +318,14 @@ def build_cards(g: Graph, person: Person, answers: dict[str, dict]) -> list[Card
                 question="What caused it, that time?",
                 hint="Pick the closest.",
                 records=f"failure cause on {t.name}",
-                priority=95,
                 options=_opts(CAUSE_OPTIONS),
-            ))
+            ), t)
 
         for prop, question, label in RUBRIC:
-            cards.append(Card(
+            votes = props.get("rubric_answers", {}).get(prop, {})
+            if _settled(votes, person.id):
+                continue  # enough colleagues already agree; another yes would settle nothing
+            add(Card(
                 key=f"rubric|{t.id}|{prop}",
                 kind="yesno",
                 chip=dept,
@@ -208,8 +334,42 @@ def build_cards(g: Graph, person: Person, answers: dict[str, dict]) -> list[Card
                 question=f"For “{t.name}”: {question}",
                 hint="Yes or no.",
                 records=f"{label} on {t.name}",
-                priority=40,
-            ))
+            ), t, votes)
+
+    # --- which of two takes longer: only where this person's own answers cannot tell ----
+    timed = [(t, _value(answers, f"duration|{t.id}")) for t in my_tasks]
+    same_bucket = [(a, b) for (a, da), (b, db) in combinations(timed, 2) if da is not None and da == db]
+    asked = sum(1 for k in answers if k.startswith("pairwise|"))
+    for a, b in same_bucket[: max(0, MAX_PAIR_CARDS_PER_PERSON - asked)]:
+        first, second = sorted((a.id, b.id))
+        add(Card(
+            key=f"pairwise|{first}|{second}",
+            kind="pair",
+            chip=g.props(a.id).get("department", ""),
+            tag="Compare",
+            source="You gave these two the same time.",
+            question="Which usually takes longer?",
+            hint="Pick one.",
+            records=f"which is longer: {a.name} or {b.name}",
+            options=_opts([(a.id, a.name), (b.id, b.name)]),
+        ))
+
+    # --- work nobody has listed -----------------------------------------------------
+    added = sum(1 for k, v in answers.items() if k.startswith("missing_task|") and v.get("value"))
+    if added < MAX_TASKS_ADDED_PER_PERSON:
+        add(Card(
+            key=f"missing_task|{added}",
+            kind="text",
+            chip=role.props.get("department", ""),
+            tag="Anything missing?",
+            source="The records only show work that leaves a trace in a system.",
+            question="Is there something you do in this process that we have not asked about?" if added == 0
+            else "Anything else you do that we have not asked about?",
+            hint="Name it in a few words, the way you would say it to a colleague.",
+            records="a new task for your role",
+            none_label="Nothing missing",
+            max_length=TASK_NAME_MAX,
+        ))
 
     cards = [c for c in cards if c.key not in answers]
     cards.sort(key=lambda c: (-c.priority, c.key))
@@ -272,6 +432,13 @@ def _write_frequency(session, g, person, parts, value) -> str:
     return f"frequency on {task.name}"
 
 
+def _write_system(session, g, person, parts, value) -> str:
+    task = g.nodes[parts[1]]
+    outside = value == NO_SYSTEM
+    task.props = {**task.props, "system": "Outside any system" if outside else value, "outside_system": outside}
+    return f"system on {task.name}"
+
+
 def _write_exception(session, g, person, parts, value) -> str:
     task = g.nodes[parts[1]]
     votes = {**task.props.get("exception_answers", {}), person.id: value}
@@ -297,16 +464,89 @@ def _write_rubric(session, g, person, parts, value) -> str:
     return f"{prop.replace('_', ' ')} on {task.name}"
 
 
+def _write_merge(session, g, person, parts, value) -> str:
+    first, second = parts[1], parts[2]
+    edge = next((e for e in g.edges_of("same_as") if (e.src, e.dst) == (first, second)), None)
+    if edge is None:
+        edge = Edge(type="same_as", src=first, dst=second, props={}, source="answer", status="one_side",
+                    reported_by=person.id)
+        session.add(edge)
+    votes = {**edge.props.get("answers", {}), person.id: value}
+    edge.props = {**edge.props, "answers": votes}
+    # The same work only when every team that does either one has said yes, and nobody has said no.
+    teams = {r.id for t in (first, second) for r in g.roles_of_task(t)}
+    said_yes = {g.people[pid].role_id for pid, v in votes.items() if v and pid in g.people}
+    if not all(votes.values()):
+        edge.status = "disputed"
+    elif teams <= said_yes:
+        edge.status = "confirmed"
+        edge.confirmed_by = person.id
+    else:
+        edge.status = "one_side"
+    wording = {"confirmed": "now shown as one", "disputed": "kept apart", "one_side": "waiting on the other team"}
+    return f"same-as: {g.nodes[first].name} and {g.nodes[second].name} ({wording[edge.status]})"
+
+
+def _write_pairwise(session, g, person, parts, value) -> str:
+    first, second = parts[1], parts[2]
+    edge = next((e for e in g.edges_of("longer_than") if (e.src, e.dst) == (first, second)), None)
+    if edge is None:
+        edge = Edge(type="longer_than", src=first, dst=second, props={}, source="answer", status="one_side",
+                    reported_by=person.id)
+        session.add(edge)
+    votes = {**edge.props.get("answers", {}), person.id: value}
+    for_first = sum(1 for v in votes.values() if v == first)
+    for_second = len(votes) - for_first
+    edge.status = "disputed" if for_first == for_second else "confirmed"
+    edge.props = {**edge.props, "answers": votes, "longer": first if for_first >= for_second else second}
+    return f"which is longer: {g.nodes[value].name}"
+
+
+def _write_missing_task(session, g, person, parts, value) -> str:
+    role = g.nodes[person.role_id]
+    task_id = slug("task", value)
+    session.add(Node(id=task_id, type="task", name=value, props={
+        "department": role.props.get("department"),
+        "origin": "reported",
+        "reported_by": person.id,
+        "system": None,
+    }))
+    session.flush()
+    session.add(Edge(type="performs", src=role.id, dst=task_id, props={"answers": {person.id: True}},
+                     source="answer", status="confirmed", reported_by=person.id, confirmed_by=person.id))
+    return f"new task for {role.name}: {value}"
+
+
 WRITERS = {
     "confirm_performs": _write_confirm_performs,
     "handoff_next": _write_handoff_next,
     "confirm_handoff": _write_confirm_handoff,
     "duration": _write_duration,
     "frequency": _write_frequency,
+    "system": _write_system,
     "exception": _write_exception,
     "exception_cause": _write_exception_cause,
     "rubric": _write_rubric,
+    "merge": _write_merge,
+    "pairwise": _write_pairwise,
+    "missing_task": _write_missing_task,
 }
+
+
+def _clean_task_name(g: Graph, person: Person, raw: str) -> str:
+    name = re.sub(r"\s+", " ", raw).strip().rstrip(".")
+    if not TASK_NAME_MIN <= len(name) <= TASK_NAME_MAX:
+        raise ValueError(f"Use between {TASK_NAME_MIN} and {TASK_NAME_MAX} characters.")
+    if slug("task", name) == "task:":
+        raise ValueError("Use letters or numbers in the name.")
+    for existing in g.nodes.values():
+        if existing.type == "task" and (existing.name.lower() == name.lower() or existing.id == slug("task", name)):
+            holder = g.role_of_task(existing.id)
+            if holder and holder.id == person.role_id:
+                raise ValueError(f"“{existing.name}” is already on your list.")
+            who = holder.name if holder else "another team"
+            raise ValueError(f"“{existing.name}” is already listed for {who}. If you do part of it, name your part.")
+    return name[0].upper() + name[1:]
 
 
 def apply_answer(session: Session, person: Person, card_key: str, value, skip: bool = False) -> str:
@@ -317,16 +557,21 @@ def apply_answer(session: Session, person: Person, card_key: str, value, skip: b
     if card is None:
         raise CardNotAvailable(card_key)
 
+    parts = card_key.split("|")
     if skip:
-        saved = "Skipped"
-        stored = {"skip": True}
+        saved, stored = "Skipped", {"skip": True}
+    elif card.kind == "text" and value is None:
+        saved, stored = "Nothing to add", {"value": None}
     else:
         if card.kind == "yesno":
             if not isinstance(value, bool):
                 raise ValueError("this card needs true or false")
+        elif card.kind == "text":
+            if not isinstance(value, str):
+                raise ValueError("this card needs some text")
+            value = _clean_task_name(g, person, value)
         elif value not in {o["value"] for o in card.options}:
             raise ValueError("not one of this card's options")
-        parts = card_key.split("|")
         saved = WRITERS[parts[0]](session, g, person, parts, value)
         stored = {"value": value}
 

@@ -45,6 +45,7 @@ export default function CandidateDetail() {
             <Link to="/candidates">Automation candidates</Link> / {data.department}
           </span>
           <h1>{data.name}</h1>
+          {data.also_called.length > 0 && <span className="muted small">Also called: {data.also_called.join(", ")}</span>}
         </div>
         {me?.process.sample && <span className="chip chip-orange">Sample data</span>}
       </header>
@@ -53,6 +54,11 @@ export default function CandidateDetail() {
         <h2 className="step">1 problem</h2>
         <div className="panel pad">
           <p className="problem">{problem}</p>
+          {data.time_conflicts.map((note) => (
+            <p className="notice" key={note}>
+              Check the time: {note}
+            </p>
+          ))}
           <dl className="facts">
             <Fact label="Who" value={data.role ?? "Unknown"} />
             <Fact label="How often" value={data.frequency} />

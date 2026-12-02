@@ -22,7 +22,7 @@ How people answer. One card at a time in a scroll, each answerable in under five
 
 ## Each card writes one thing
 
-Every card maps to exactly one write in the [[Graph Model]]. If a question cannot be expressed as one write, it is split into several cards.
+Every card maps to exactly one write in the [[Graph Model]]. If a question cannot be expressed as one write, it is split into several cards. The built feed has one exception, adding a task nobody had listed; see [[Smarter Feed]].
 
 | Card | Graph write |
 | --- | --- |

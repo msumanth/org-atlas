@@ -1,6 +1,9 @@
 export type Card = {
   key: string;
-  kind: "yesno" | "select";
+  kind: "yesno" | "select" | "pair" | "text";
+  why: string;
+  none_label: string;
+  max_length: number;
   chip: string;
   tag: string;
   source: string;
@@ -48,6 +51,9 @@ export type TaskAnalysis = {
   blast_radius: { tasks: string[]; task_count: number; team_count: number; label: string };
   single_person: boolean;
   outside_system: boolean;
+  also_called: string[];
+  origin: string | null;
+  time_conflicts: string[];
   options: Record<OptionKey, OptionNumbers>;
   recommendation: { option: OptionKey | null; reason: string };
 };
@@ -83,6 +89,8 @@ export type MapTask = {
   single_person: boolean;
   top_candidate: boolean;
   follows_previous: boolean;
+  added_by_person: boolean;
+  also_called: string[];
 };
 
 export type ProcessMapData = {
@@ -96,6 +104,7 @@ export type ProcessMapData = {
     how_we_know: string;
     cross_team: boolean;
   }[];
+  same_names: { a: string; b: string; status: string }[];
   stats: {
     tasks_mapped: number;
     cross_team_handoffs: number;

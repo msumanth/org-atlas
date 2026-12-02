@@ -43,7 +43,7 @@ A step counts as following another when it does so in at least 20% of cases in t
 
 ### The feed
 
-`api/app/cards.py`. Rules find a gap in the graph; a template words the card. Eight card types:
+`api/app/cards.py`. Rules find a gap in the graph; a template words the card. Eight card types here, and four more added in [[Smarter Feed]]:
 
 | Card | Asked when | Writes |
 | --- | --- | --- |
@@ -82,9 +82,9 @@ The API also refuses any answer to a card the feed would not currently offer tha
 
 - ~~**No sign-in.**~~ Added in the next phase; see [[Pilot Readiness]].
 - **Approvals are tasks.** The Decision and Artifact node types from [[Graph Model]] exist in the schema but nothing creates them yet.
-- **No entity resolution.** Two names for the same thing stay as two nodes; there is no merge card.
-- **New tasks cannot be discovered through the feed.** A task has to appear in a log or a procedures list first.
-- **Next-card choice is a fixed priority order**, not the uncertainty ranking described in [[Question Feed#Choosing the next card]].
+- ~~**No entity resolution.**~~ Tasks can now be merged; see [[Smarter Feed]].
+- ~~**New tasks cannot be discovered through the feed.**~~ People can now add them; see [[Smarter Feed]].
+- ~~**Next-card choice is a fixed priority order.**~~ Replaced by a ranking; see [[Smarter Feed#Which card comes next]].
 - **Risk is a simple formula** standing in for a real FMEA with people in the room.
 - **Two of the five checks are fixed text** ("Not started"). Handoff agreement is computed, Finance sign-off is recorded (see [[Pilot Readiness]]), and log reconciliation shows two numbers side by side without judging them.
 - **Error cost is left out of the cost model** until a shadow run measures an error rate.

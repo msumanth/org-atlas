@@ -56,6 +56,7 @@ button:disabled { opacity: 0.6; cursor: default; }
 .options { display: flex; flex-direction: column; gap: 8px; }
 .options button { min-height: 48px; text-align: left; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-weight: 500; }
 .options button:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
+.options button.primary, .options button.primary:hover:not(:disabled) { text-align: center; font-weight: 600; border-color: var(--accent); background: var(--accent); color: #fff; }
 .spacer { flex: 1; }
 .records { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .yesno { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -72,6 +73,9 @@ button:disabled { opacity: 0.6; cursor: default; }
 .link { border: 0; background: none; padding: 0; color: var(--accent-ink); text-decoration: underline; font-size: inherit; }
 .primary { min-height: 48px; padding: 0 20px; border-radius: 12px; border: 1.5px solid var(--accent); background: var(--accent); color: #fff; font-weight: 600; }
 .primary.big { min-height: 60px; border-radius: 16px; font-size: 17px; }
+.primary.ghost { background: var(--surface); color: var(--ink); border-color: var(--ink); }
+.why { font-size: 13px; color: var(--accent-ink); background: var(--accent-soft); border-radius: 10px; padding: 8px 12px; }
+.yesno button { padding: 8px 12px; line-height: 1.25; }
 
 /* --- analyst views (desktop) --- */
 .shell { display: flex; flex-wrap: wrap; min-height: 100dvh; }

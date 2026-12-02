@@ -54,6 +54,10 @@ export default function ProcessMap() {
                   <span className="muted small">
                     {[task.role, task.system, task.frequency].filter(Boolean).join(", ")}
                   </span>
+                  {task.also_called.length > 0 && (
+                    <span className="muted small">Also called: {task.also_called.join(", ")}</span>
+                  )}
+                  {task.added_by_person && <span className="flag status-confirmed">Added by a person</span>}
                   {task.outside_system && <span className="flag flag-dashed">Outside any system</span>}
                   {task.single_person && <span className="flag flag-orange">Only one person can do this</span>}
                   {task.top_candidate && (
@@ -103,6 +107,32 @@ export default function ProcessMap() {
           </table>
         </div>
       </section>
+
+      {data.same_names.length > 0 && (
+        <section className="panel">
+          <h2>Names that look like the same work</h2>
+          <div className="scroll-x">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">One name</th>
+                  <th scope="col">The other</th>
+                  <th scope="col">What people said</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.same_names.map((m) => (
+                  <tr key={`${m.a}=${m.b}`}>
+                    <td>{m.a}</td>
+                    <td>{m.b}</td>
+                    <td>{m.status}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </>
   );
 }

@@ -18,6 +18,7 @@ A system that maps how work actually gets done across an organization (HR, Finan
 
 - [x] Brief written: [[Original Brief]]
 - [x] Brief deepened into a build prompt: [[Deepened Prompt]]
+- [x] First screen mockups: [[Screens]]
 - [ ] Pick the pilot process: [[Pilot Process]]
 - [ ] Lock the graph schema: [[Graph Model]]
 - [ ] Prototype the question feed: [[Question Feed]]
@@ -28,7 +29,7 @@ A system that maps how work actually gets done across an organization (HR, Finan
 | Area | Notes |
 | --- | --- |
 | Brief | [[Original Brief]], [[Deepened Prompt]] |
-| Design | [[Graph Model]], [[Question Feed]], [[Seed Data]] |
+| Design | [[Graph Model]], [[Question Feed]], [[Seed Data]], [[Screens]] |
 | Analysis | [[Automation Scoring]], [[Cost Model]], [[Risk and Blast Radius]], [[1-3-1 Candidate Template]] |
 | Validation | [[Definition of Done]] |
 | Pilot | [[Pilot Process]] |

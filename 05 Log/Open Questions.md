@@ -20,7 +20,8 @@ Things not yet decided. Move an item to [[Decisions]] when it is settled.
 
 - [ ] Is "1-3-1" correctly read as one problem, three options, one recommendation? See [[1-3-1 Candidate Template]].
 - [ ] Graph store: Neo4j or something else? See [[Graph Model#Storage]].
-- [ ] What is the feed built as: mobile web, native app, or inside a chat tool people already use? See [[Question Feed]].
+- [ ] What is the feed built as: mobile web, native app, or inside a chat tool people already use? See [[Question Feed]]. The mockups in [[Screens]] assume a phone.
+- [ ] Which of the screens listed under [[Screens#Not drawn yet]] are needed before the pilot?
 - [ ] Rubric scale and weights for [[Automation Scoring]].
 - [ ] Discount rate, and whether costs of reducing a role are included in the [[Cost Model]].
 

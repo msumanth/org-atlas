@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Start Org Atlas on this machine for a look around.
+# Start Org Atlas on this machine WITHOUT Docker, against a local PostgreSQL.
+# (With Docker, use "docker compose up --build" instead; see the README.)
 #
 #   bash scripts/dev.sh           keep whatever is in the database (loads the sample if it is empty)
 #   bash scripts/dev.sh --fresh   reload the sample with no answers, to answer the feed yourself
 #   bash scripts/dev.sh --demo    reload the sample and answer the feed for everyone except Daniel
 #
-# Needs Python 3.11+, Node 20+, and a PostgreSQL server it can reach
-# (a local one, e.g. "brew install postgresql@16", or Docker).
+# Needs Python 3.11+, Node 20+, and a local PostgreSQL server
+# (e.g. "brew install postgresql@16").
 # Press Ctrl+C to stop the API and the web app. PostgreSQL is left running.
 set -euo pipefail
 
@@ -25,39 +26,27 @@ done
 
 say "PostgreSQL"
 if ! command -v pg_isready >/dev/null 2>&1; then
-  if command -v docker >/dev/null 2>&1; then
-    (cd "$ROOT" && docker compose up -d)
-    echo "Started PostgreSQL in Docker."
-    USE_DOCKER=1
-  else
-    echo "No PostgreSQL found. Install one, then run this again:"
-    echo "    brew install postgresql@16"
-    exit 1
+  echo "No local PostgreSQL found. Either install one and run this again:"
+  echo "    brew install postgresql@16"
+  echo "or run everything in containers instead:"
+  echo "    docker compose up --build"
+  exit 1
+fi
+if ! pg_isready -q -h "$DB_HOST" -p "$DB_PORT"; then
+  if command -v brew >/dev/null 2>&1 && brew list postgresql@16 >/dev/null 2>&1; then
+    brew services start postgresql@16
+    for _ in $(seq 1 20); do pg_isready -q -h "$DB_HOST" -p "$DB_PORT" && break; sleep 1; done
   fi
 fi
-
-if [ -z "${USE_DOCKER:-}" ]; then
-  if ! pg_isready -q -h "$DB_HOST" -p "$DB_PORT"; then
-    if command -v brew >/dev/null 2>&1 && brew list postgresql@16 >/dev/null 2>&1; then
-      brew services start postgresql@16
-      for _ in $(seq 1 20); do pg_isready -q -h "$DB_HOST" -p "$DB_PORT" && break; sleep 1; done
-    fi
-  fi
-  pg_isready -h "$DB_HOST" -p "$DB_PORT" || { echo "PostgreSQL is not answering on ${DB_HOST}:${DB_PORT}."; exit 1; }
-  # Create the sample login and database if they are not there. Uses your own
-  # local superuser login (set PGUSER to use a different one).
-  admin() { psql -h "$DB_HOST" -p "$DB_PORT" -d postgres -v ON_ERROR_STOP=1 -qAt "$@"; }
-  [ "$(admin -c "select 1 from pg_roles where rolname='orgatlas'")" = "1" ] \
-    || admin -c "create role orgatlas login password 'orgatlas'"
-  [ "$(admin -c "select 1 from pg_database where datname='orgatlas'")" = "1" ] \
-    || admin -c "create database orgatlas owner orgatlas"
-  echo "Database ready."
-else
-  for _ in $(seq 1 30); do
-    docker compose -f "$ROOT/docker-compose.yml" exec -T db pg_isready -q -U orgatlas && break
-    sleep 1
-  done
-fi
+pg_isready -h "$DB_HOST" -p "$DB_PORT" || { echo "PostgreSQL is not answering on ${DB_HOST}:${DB_PORT}."; exit 1; }
+# Create the sample login and database if they are not there. Uses your own
+# local superuser login (set PGUSER to use a different one).
+admin() { psql -h "$DB_HOST" -p "$DB_PORT" -d postgres -v ON_ERROR_STOP=1 -qAt "$@"; }
+[ "$(admin -c "select 1 from pg_roles where rolname='orgatlas'")" = "1" ] \
+  || admin -c "create role orgatlas login password 'orgatlas'"
+[ "$(admin -c "select 1 from pg_database where datname='orgatlas'")" = "1" ] \
+  || admin -c "create database orgatlas owner orgatlas"
+echo "Database ready."
 
 say "API"
 cd "$ROOT/api"

@@ -13,55 +13,44 @@ A system that maps how work actually gets done across an organization into a kno
 
 ## Run it
 
-You need Python 3.11+, Node 20+, and a PostgreSQL 16 server (for example `brew install postgresql@16` on a Mac, or Docker).
-
-The quick way, from the repository root:
+With Docker, from the repository root:
 
 ```bash
-bash scripts/dev.sh --demo
+docker compose up --build
 ```
 
-It creates the sample database if needed, installs dependencies, loads the sample records, and starts the API on port 8000 and the web app on port 5173. `--demo` also answers the feed for every sample person except Daniel, so the result pages are filled in and his feed is left for you. Use `--fresh` for the sample with no answers at all, or no flag to keep what is already in the database. Ctrl+C stops it.
-
-Step by step instead:
-
-```bash
-# 1. Database (skip if you already run PostgreSQL; create a login and database
-#    both called "orgatlas", password "orgatlas")
-docker compose up -d
-
-# 2. API, on http://localhost:8000
-cd api
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-python -m app.seed_import        # wipes the database and loads the sample records
-python -m app.demo_answers       # optional: answers the feed for every sample person
-uvicorn app.main:app --reload
-
-# 3. Web app, on http://localhost:5173 (in a second terminal)
-cd web
-npm install
-npm run dev
-```
-
-Then open:
+That starts three containers: PostgreSQL, the API, and the web app. Then open:
 
 | Page | Address |
 | --- | --- |
-| Question feed | http://localhost:5173/feed (add `?person=olga` to answer as someone else) |
+| Question feed | http://localhost:5173/feed (add `?person=dan` to answer as someone else) |
 | Process map | http://localhost:5173/map |
 | Automation candidates | http://localhost:5173/candidates |
+| API docs | http://localhost:8000/docs |
 
-The API reads `DATABASE_URL` (default `postgresql+psycopg://orgatlas:orgatlas@localhost:5432/orgatlas`).
+The first start loads the invented sample and answers the feed for every sample person except Daniel, so the result pages are filled in and his feed is left for you. The database is also reachable from your machine on port 5433 (user, password and database are all `orgatlas`).
+
+| To | Run |
+| --- | --- |
+| Stop | Ctrl+C, or `docker compose down` |
+| Start over with the same sample | `docker compose down -v`, then `docker compose up --build` |
+| Start with the sample and no answers at all | `docker compose down -v`, then `ORG_ATLAS_SAMPLE=fresh docker compose up --build` |
+| Start with an empty database | `docker compose down -v`, then `ORG_ATLAS_SAMPLE=none docker compose up --build` |
+
+`down -v` deletes the database volume. Without it, your answers are kept between runs.
+
+### Without Docker
+
+You need Python 3.11+, Node 20+ and a local PostgreSQL 16 on port 5432. `bash scripts/dev.sh --demo` creates the sample database, installs dependencies, loads the sample and starts the API (port 8000) and the web app (port 5173, with live reload). `--fresh` loads the sample with no answers; no flag keeps what is in the database.
 
 ## Tests
 
 The tests wipe the database they point at, so they refuse any database whose name does not contain `test`.
 
 ```bash
+docker compose up -d db
 docker compose exec db createdb -U orgatlas orgatlas_test
-cd api
-DATABASE_URL=postgresql+psycopg://orgatlas:orgatlas@localhost:5432/orgatlas_test pytest
+docker compose run --rm -e DATABASE_URL=postgresql+psycopg://orgatlas:orgatlas@db:5432/orgatlas_test api pytest
 ```
 
 ## Layout
@@ -72,7 +61,8 @@ DATABASE_URL=postgresql+psycopg://orgatlas:orgatlas@localhost:5432/orgatlas_test
 | `api/seed/sample` | Invented procure-to-pay records used as the sample |
 | `api/tests` | Tests, run against PostgreSQL |
 | `web` | React app: feed, process map, candidates, 1-3-1 page |
-| `scripts` | `dev.sh`, which starts everything locally |
+| `scripts` | `dev.sh`, which starts everything without Docker |
+| `docker-compose.yml` | The three containers: database, API, web app |
 | `docs` | Design notes. An [Obsidian](https://obsidian.md) vault: open the `docs` folder as a vault and start at `Home` |
 
 ## Data

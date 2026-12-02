@@ -89,8 +89,12 @@ The API also refuses any answer to a card the feed would not currently offer tha
 - **Three of the five checks are fixed text** ("Not started", "Waiting"). Only handoff agreement is computed; log reconciliation shows two numbers side by side without judging them.
 - **Error cost is left out of the cost model** until a shadow run measures an error rate.
 
+## Running it
+
+`docker compose up --build` starts three containers: PostgreSQL, the API, and nginx serving the built web app and forwarding `/api` to the API. On first start the API container loads the sample and answers the feed for every sample person except Daniel. Details and the non-Docker route are in the repository `README.md`.
+
 ## Tested
 
-15 automated tests run against PostgreSQL 16 and pass: record import, each feed rule above, the one-write and other-side rules, rejection of cards not on offer, the payback arithmetic, blast radius, role rollup, and one pass through the HTTP API. The four screens were opened in a browser against the running API and looked right.
+15 automated tests run against PostgreSQL 16 and pass: record import, each feed rule above, the one-write and other-side rules, rejection of cards not on offer, the payback arithmetic, blast radius, role rollup, and one pass through the HTTP API. The four screens were opened in a browser against the running API and looked right. The container start-up step (wait for the database, load the sample only if empty) and a clean install and build of the web app were run outside Docker.
 
-Not tested: `docker-compose.yml` (written but not run), swipe gestures on a real phone, and anything with more than the nine sample tasks.
+Not tested: the Docker images themselves. The compose file passes Docker's own validation, but the place this was built could not download base images, so `docker compose up --build` has not been run end to end. Also untested: swipe gestures on a real phone, and anything with more than the nine sample tasks.

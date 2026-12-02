@@ -67,11 +67,10 @@ def choose(person: Person, card: cards.Card, names: dict[str, str]):
     return STOP
 
 
-def main() -> None:
-    leave = set(sys.argv[sys.argv.index("--leave") + 1:]) if "--leave" in sys.argv else set()
-    with SessionLocal() as session:
-        from .graph import Graph
+def run(leave: set[str] = frozenset()) -> None:
+    from .graph import Graph
 
+    with SessionLocal() as session:
         names = {n.id: n.name for n in Graph(session).nodes.values()}
         # Two passes, so confirmation cards raised by later people reach earlier ones.
         for _ in range(2):
@@ -86,6 +85,10 @@ def main() -> None:
                     cards.apply_answer(session, person, card.key, value)
                     answered += 1
                 print(f"{person.name}: {answered} answers")
+
+
+def main() -> None:
+    run(set(sys.argv[sys.argv.index("--leave") + 1:]) if "--leave" in sys.argv else set())
 
 
 if __name__ == "__main__":

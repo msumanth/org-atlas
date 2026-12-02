@@ -39,9 +39,11 @@ See [[First Build#Simplified or missing]].
 
 See [[Pilot Readiness#Not ready yet]].
 
-- [ ] Named administrator accounts or the organization's single sign-on, and when?
-- [ ] Should a corrected import be able to keep the answers already collected?
-- [ ] How long are answers kept, and how does one person's data get exported or deleted?
+- [x] Named administrator accounts: each gets their own token. See [[Pilot Hardening]].
+- [ ] The organization's single sign-on, and when?
+- [x] Should a corrected import be able to keep the answers already collected? Yes, an import can update in place. See [[Pilot Hardening]].
+- [x] How does one person's data get exported or deleted? From the People page. See [[Pilot Hardening#One person's data]].
+- [ ] How long are answers kept?
 - [ ] Should individual answers be stored against a person at all, or only the combined result?
 
 ## Raised by the smarter feed
@@ -49,7 +51,7 @@ See [[Pilot Readiness#Not ready yet]].
 See [[Smarter Feed#Simplified or missing]].
 
 - [ ] Should someone review task names people type before colleagues are asked about them?
-- [ ] How is a wrong merge undone, and by whom?
+- [x] How is a wrong merge undone, and by whom? An administrator separates it on the process map. See [[Pilot Hardening]].
 - [ ] Are the ranking points right? They are judgment calls and no real feed has tested them.
 - [ ] Is two agreeing colleagues the right bar for dropping a question, or should it scale with team size?
 
@@ -69,6 +71,16 @@ See [[Validation and Reports#Simplified or missing]].
 - [ ] How can the time people give be verified, since the log cannot do it? Sampling with a stopwatch, system timestamps for start and end, or something else?
 - [ ] Should a recommendation be held back until its checks hold?
 - [ ] Is 30 cases the right minimum for a shadow run, and should it depend on how often the task happens?
+
+## Raised by hardening
+
+See [[Pilot Hardening#Simplified or missing]].
+
+- [ ] Who holds the owner token, and who else should be an administrator?
+- [ ] Does the change log need to be exported or kept somewhere administrators cannot alter?
+- [ ] After an update, who decides what happens to a person or task that has left the records?
+- [ ] Who runs backups, how often, and how long are they kept, given that a deleted person's answers remain in older backups?
+- [ ] Where will it be hosted, and under what name?
 
 ## People and data
 

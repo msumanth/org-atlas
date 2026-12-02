@@ -1,0 +1,16 @@
+# The HTTPS front door. Caddy gets and renews the certificate by itself.
+#
+# ORG_ATLAS_DOMAIN is the name people will type, e.g. atlas.example.com. That name must
+# already point at this machine, and ports 80 and 443 must be reachable, or no certificate
+# can be issued. Left unset, it serves https://localhost with a certificate only this
+# machine trusts, which is enough to try the setup.
+{$ORG_ATLAS_DOMAIN:localhost} {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+	}
+	reverse_proxy web:80
+}

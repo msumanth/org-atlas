@@ -15,9 +15,19 @@ export default function ProcessMap() {
   const [data, setData] = useState<ProcessMapData | null>(null);
   const [error, setError] = useState("");
 
+  const load = () => api.processMap().then(setData).catch((e: Error) => setError(e.message));
   useEffect(() => {
-    api.processMap().then(setData).catch((e: Error) => setError(e.message));
+    void load();
   }, []);
+
+  const separate = async (a: string, b: string) => {
+    try {
+      await api.separateNames(a, b);
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
 
   if (error) return <p className="notice" role="alert">{error}</p>;
   if (!data) return <p className="muted">Loading</p>;
@@ -111,6 +121,10 @@ export default function ProcessMap() {
       {data.same_names.length > 0 && (
         <section className="panel">
           <h2>Names that look like the same work</h2>
+          <p className="muted small pad-x">
+            If people merged two names that are really different jobs, separate them. Nothing was deleted by the merge,
+            so both come back with their own answers, and nobody is asked about the pair again.
+          </p>
           <div className="scroll-x">
             <table>
               <thead>
@@ -118,6 +132,9 @@ export default function ProcessMap() {
                   <th scope="col">One name</th>
                   <th scope="col">The other</th>
                   <th scope="col">What people said</th>
+                  <th scope="col">
+                    <span className="sr-only">Action</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -126,6 +143,13 @@ export default function ProcessMap() {
                     <td>{m.a}</td>
                     <td>{m.b}</td>
                     <td>{m.status}</td>
+                    <td>
+                      {m.merged && (
+                        <button type="button" onClick={() => void separate(m.a_id, m.b_id)}>
+                          Separate
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -1,0 +1,49 @@
+# Org Atlas over HTTPS, for when other people will reach it. Use it on top of the main file:
+#
+#   export ORG_ATLAS_ADMIN_TOKEN="$(openssl rand -base64 32)"   # keep this; it is the owner's sign-in
+#   export ORG_ATLAS_DB_PASSWORD="$(openssl rand -hex 24)"
+#   export ORG_ATLAS_DOMAIN=atlas.example.com
+#   docker compose -f docker-compose.yml -f docker-compose.https.yml up --build -d
+#
+# What changes: a Caddy proxy serves the app on 443 with a certificate it obtains itself;
+# the sign-in cookie is sent over HTTPS only; the database, API and web containers are no
+# longer published on the host; and there is no default administrator token or database
+# password: it refuses to start without them. Needs Docker Compose 2.24 or newer.
+#
+# Starting on an existing database volume? The database password was set when the volume
+# was first created, so either keep using that one or start a new volume.
+services:
+  db:
+    ports: !reset []
+    environment:
+      POSTGRES_PASSWORD: ${ORG_ATLAS_DB_PASSWORD:?Set ORG_ATLAS_DB_PASSWORD}
+
+  api:
+    ports: !reset []
+    environment:
+      DATABASE_URL: postgresql+psycopg://orgatlas:${ORG_ATLAS_DB_PASSWORD:?Set ORG_ATLAS_DB_PASSWORD}@db:5432/orgatlas
+      ORG_ATLAS_ADMIN_TOKEN: ${ORG_ATLAS_ADMIN_TOKEN:?Set ORG_ATLAS_ADMIN_TOKEN to something long and random}
+      ORG_ATLAS_COOKIE_SECURE: "1"
+      ORG_ATLAS_SAMPLE: ${ORG_ATLAS_SAMPLE:-none}
+    restart: unless-stopped
+
+  web:
+    ports: !reset []
+    restart: unless-stopped
+
+  proxy:
+    image: caddy:2
+    depends_on:
+      - web
+    environment:
+      ORG_ATLAS_DOMAIN: ${ORG_ATLAS_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - orgatlas-caddy:/data
+    restart: unless-stopped
+
+volumes:
+  orgatlas-caddy:

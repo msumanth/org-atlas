@@ -209,7 +209,7 @@ export type ProcessMapData = {
     how_we_know: string;
     cross_team: boolean;
   }[];
-  same_names: { a: string; b: string; status: string }[];
+  same_names: { a: string; b: string; a_id: string; b_id: string; merged: boolean; status: string }[];
   stats: {
     tasks_mapped: number;
     cross_team_handoffs: number;
@@ -223,6 +223,8 @@ export type ProcessMapData = {
 export type Me = {
   kind: "person" | "admin" | null;
   name?: string;
+  /** Administrators only: true for whoever signed in with the main token. */
+  owner?: boolean;
   role?: string;
   notice_required?: boolean;
   process: { name: string; sample: boolean };
@@ -255,6 +257,10 @@ export type AssumptionsData = {
   roles: { id: string; name: string; people: number; hourly_rate: number | null }[];
   signoff: { name: string; at: string } | null;
 };
+
+export type Administrator = { id: number; name: string; active: boolean; created: string };
+export type AuditRow = { at: string; actor: string; action: string; detail: Record<string, unknown> };
+export type Forgotten = { answers_deleted: number; places_in_the_map_changed: number };
 
 export type ImportKind = "org_chart" | "event_log" | "sop_tasks" | "loaded_cost";
 export type ImportFields = Record<ImportKind, { field: string; required: boolean }[]>;
@@ -309,6 +315,14 @@ export const api = {
   people: () => request<PeopleData>("/api/admin/people"),
   makeLink: (personId: string) =>
     request<{ token: string }>(`/api/admin/people/${encodeURIComponent(personId)}/link`, json("POST")),
+  personDataUrl: (personId: string) => `/api/admin/people/${encodeURIComponent(personId)}/data`,
+  forgetPerson: (personId: string) =>
+    request<Forgotten>(`/api/admin/people/${encodeURIComponent(personId)}/forget`, json("POST")),
+  separateNames: (a: string, b: string) => request<{ ok: boolean }>("/api/admin/same-names/separate", json("POST", { a, b })),
+  admins: () => request<{ admins: Administrator[] }>("/api/admin/admins"),
+  addAdmin: (name: string) => request<{ token: string }>("/api/admin/admins", json("POST", { name })),
+  removeAdmin: (id: number) => request<{ ok: boolean }>(`/api/admin/admins/${id}/revoke`, json("POST")),
+  audit: () => request<{ entries: AuditRow[] }>("/api/admin/audit"),
   setNotice: (text: string) => request<{ ok: boolean }>("/api/admin/notice", json("PUT", { text })),
   assumptions: () => request<AssumptionsData>("/api/admin/assumptions"),
   saveAssumptions: (assumptions: Assumptions, rates: Record<string, number | null>) =>

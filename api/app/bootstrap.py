@@ -17,7 +17,8 @@ import time
 from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
 
-from .db import Base, SessionLocal, engine
+from .db import SessionLocal, engine
+from .migrate import migrate
 from .models import Node
 
 WAIT_SECONDS = 60
@@ -33,7 +34,7 @@ def main() -> None:
     else:
         sys.exit(f"The database did not answer within {WAIT_SECONDS} seconds.")
 
-    Base.metadata.create_all(engine)
+    migrate()
     with SessionLocal() as session:
         empty = session.scalar(select(func.count()).select_from(Node)) == 0
 
@@ -42,6 +43,8 @@ def main() -> None:
         sys.exit(f"ORG_ATLAS_SAMPLE must be demo, fresh or none, not {mode!r}.")
     if not os.environ.get("ORG_ATLAS_ADMIN_TOKEN"):
         print("WARNING: ORG_ATLAS_ADMIN_TOKEN is not set, so nobody can sign in as an administrator.")
+    elif len(os.environ["ORG_ATLAS_ADMIN_TOKEN"]) < 16 and os.environ["ORG_ATLAS_ADMIN_TOKEN"] != "local-admin":
+        print("WARNING: ORG_ATLAS_ADMIN_TOKEN is short. Use something long and random; nothing limits sign-in attempts.")
     elif os.environ["ORG_ATLAS_ADMIN_TOKEN"] == "local-admin":
         print("WARNING: using the default administrator token 'local-admin'. Fine on your own machine, "
               "not anywhere other people can reach.")

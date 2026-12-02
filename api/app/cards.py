@@ -422,6 +422,21 @@ def _majority(votes: dict[str, bool]) -> bool | None:
     return None if yes == no else yes > no
 
 
+def same_as_status(g: Graph, first: str, second: str, votes: dict[str, bool]) -> str:
+    """The same work only when every team that does either one has said yes, and nobody has said no."""
+    teams = {r.id for t in (first, second) for r in g.roles_of_task(t)}
+    said_yes = {g.people[pid].role_id for pid, v in votes.items() if v and pid in g.people}
+    if not all(votes.values()):
+        return "disputed"
+    return "confirmed" if teams <= said_yes else "one_side"
+
+
+def longer_than_status(first: str, second: str, votes: dict[str, str]) -> tuple[str, str]:
+    for_first = sum(1 for v in votes.values() if v == first)
+    for_second = len(votes) - for_first
+    return ("disputed" if for_first == for_second else "confirmed"), (first if for_first >= for_second else second)
+
+
 def _write_confirm_performs(session, g, person, parts, value) -> str:
     task = g.nodes[parts[1]]
     edge = g.performs_edge(person.role_id, task.id)
@@ -513,16 +528,9 @@ def _write_merge(session, g, person, parts, value) -> str:
         session.add(edge)
     votes = {**edge.props.get("answers", {}), person.id: value}
     edge.props = {**edge.props, "answers": votes}
-    # The same work only when every team that does either one has said yes, and nobody has said no.
-    teams = {r.id for t in (first, second) for r in g.roles_of_task(t)}
-    said_yes = {g.people[pid].role_id for pid, v in votes.items() if v and pid in g.people}
-    if not all(votes.values()):
-        edge.status = "disputed"
-    elif teams <= said_yes:
-        edge.status = "confirmed"
+    edge.status = same_as_status(g, first, second, votes)
+    if edge.status == "confirmed":
         edge.confirmed_by = person.id
-    else:
-        edge.status = "one_side"
     wording = {"confirmed": "now shown as one", "disputed": "kept apart", "one_side": "waiting on the other team"}
     return f"same-as: {g.nodes[first].name} and {g.nodes[second].name} ({wording[edge.status]})"
 
@@ -535,10 +543,8 @@ def _write_pairwise(session, g, person, parts, value) -> str:
                     reported_by=person.id)
         session.add(edge)
     votes = {**edge.props.get("answers", {}), person.id: value}
-    for_first = sum(1 for v in votes.values() if v == first)
-    for_second = len(votes) - for_first
-    edge.status = "disputed" if for_first == for_second else "confirmed"
-    edge.props = {**edge.props, "answers": votes, "longer": first if for_first >= for_second else second}
+    edge.status, longer = longer_than_status(first, second, votes)
+    edge.props = {**edge.props, "answers": votes, "longer": longer}
     return f"which is longer: {g.nodes[value].name}"
 
 

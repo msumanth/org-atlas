@@ -8,6 +8,8 @@ export default function People() {
   const [notice, setNotice] = useState("");
   const [links, setLinks] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
+  const [asking, setAsking] = useState("");
+  const [done, setDone] = useState("");
   const [error, setError] = useState("");
 
   const load = useCallback(
@@ -49,6 +51,21 @@ export default function People() {
     }
   };
 
+  const forget = async (personId: string, name: string) => {
+    setError("");
+    try {
+      const result = await api.forgetPerson(personId);
+      setAsking("");
+      setLinks(({ [personId]: _gone, ...rest }) => rest);
+      setDone(
+        `Deleted ${result.answers_deleted} answers from ${name} and took them out of ${result.places_in_the_map_changed} places in the map. Their link no longer works.`,
+      );
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
   return (
     <>
       <header className="page-head">
@@ -57,12 +74,14 @@ export default function People() {
           <h1>People and links</h1>
           <p className="muted lede">
             Each person answers through a link that is theirs alone. A link is shown once, when you create it; replacing
-            it signs that person out.
+            it signs that person out. Anyone can ask for a copy of what they answered, or to have it deleted: deleting
+            also takes their answers out of the map and the numbers.
           </p>
         </div>
       </header>
 
       {error && <p className="notice" role="alert">{error}</p>}
+      {done && <p className="panel pad" role="status">{done}</p>}
 
       <section className="panel pad">
         <h2>What people are told first</h2>
@@ -96,6 +115,7 @@ export default function People() {
                 <th scope="col">Answers</th>
                 <th scope="col">Last answer</th>
                 <th scope="col">Link</th>
+                <th scope="col">Their answers</th>
               </tr>
             </thead>
             <tbody>
@@ -124,6 +144,28 @@ export default function People() {
                           {p.link_created ? "Replace link" : "Create link"}
                         </button>
                         {p.link_created && <span className="muted small">Created {day(p.link_created)}</span>}
+                      </div>
+                    )}
+                  </td>
+                  <td>
+                    {asking === p.id ? (
+                      <div className="row">
+                        <span className="small">Delete everything {p.name} answered? This cannot be undone.</span>
+                        <button type="button" className="danger" onClick={() => void forget(p.id, p.name)}>
+                          Delete
+                        </button>
+                        <button type="button" onClick={() => setAsking("")}>
+                          Keep
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="row">
+                        <a className="button" href={api.personDataUrl(p.id)} download>
+                          Download
+                        </a>
+                        <button type="button" disabled={p.answers === 0 && !p.link_created} onClick={() => setAsking(p.id)}>
+                          Delete
+                        </button>
                       </div>
                     )}
                   </td>

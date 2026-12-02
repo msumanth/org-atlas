@@ -5,7 +5,7 @@
 #   api   http://localhost:8000   FastAPI (interactive docs at /docs)
 #   db    localhost:5433          PostgreSQL 16, user / password / database: orgatlas
 #
-# Sample credentials throughout. Not for anything real.
+# Sample credentials throughout. Not for anything real: for that, add docker-compose.https.yml (see its first lines).
 #
 # What an empty database gets is set by ORG_ATLAS_SAMPLE: demo (default), fresh or none.
 # To start over:  docker compose down -v

@@ -38,12 +38,25 @@ The first start loads the invented sample and answers the feed for every sample 
 
 ### Using it with a real team
 
-- **Set your own administrator token**: `ORG_ATLAS_ADMIN_TOKEN=<something long and random> docker compose up --build`. The default is only for your own machine.
-- **Put HTTPS in front** and set `ORG_ATLAS_COOKIE_SECURE=1`. The containers serve plain HTTP; personal links and sign-in cookies must not travel over it on a shared network.
-- **Start empty** with `ORG_ATLAS_SAMPLE=none`, then use **Import records** to load an org chart and an event log or procedures list, mapping your column names to the fields it needs.
-- **Write the notice** on **People and links** before sending any links, and have Finance review and sign off the **Assumptions**.
+The plain `docker compose up` serves HTTP with a default token, which is only for your own machine. For anything other people can reach, use the HTTPS setup. It adds a proxy that obtains its own certificate, keeps the database and API off the host's ports, and will not start without a token and a database password of your own:
 
-What is and is not ready for that is listed in `docs/06 Build/Pilot Readiness.md`.
+```bash
+export ORG_ATLAS_ADMIN_TOKEN="$(openssl rand -base64 32)"   # the owner's sign-in: keep it somewhere safe
+export ORG_ATLAS_DB_PASSWORD="$(openssl rand -hex 24)"
+export ORG_ATLAS_DOMAIN=atlas.example.com                    # must already point at this machine; ports 80 and 443 open
+docker compose -f docker-compose.yml -f docker-compose.https.yml up --build -d
+```
+
+It needs Docker Compose 2.24 or newer. This setup has been checked only as far as Compose combining the two files; it has not been run end to end.
+
+Then, signed in as the owner:
+
+- **Add the other administrators** on **Administrators**, so each has their own token and the **Change log** shows who did what.
+- **Import records**: an org chart and an event log or procedures list, mapping your column names to the fields it needs. A later, corrected export can be imported as an update, which keeps every answer.
+- **Write the notice** on **People and links** before sending any links, and have Finance review and sign off the **Assumptions**.
+- **Back up the database** on whatever schedule suits you: `docker compose -f docker-compose.yml -f docker-compose.https.yml exec -T db pg_dump -U orgatlas orgatlas | gzip > org-atlas-$(date +%F).sql.gz`
+
+A person can ask for a copy of their answers, or to have them deleted; both are on **People and links**. What is and is not ready is listed in `docs/06 Build/Pilot Readiness.md` and `docs/06 Build/Pilot Hardening.md`.
 
 ### Optional: a language model
 
@@ -87,6 +100,7 @@ docker compose run --rm -e DATABASE_URL=postgresql+psycopg://orgatlas:orgatlas@d
 | `web` | React app: feed, process map, candidates, 1-3-1 page, set-up pages |
 | `scripts` | `dev.sh`, which starts everything without Docker |
 | `docker-compose.yml` | The three containers: database, API, web app |
+| `docker-compose.https.yml`, `deploy` | The HTTPS setup: a Caddy proxy in front, used on top of the main file |
 | `docs` | Design notes. An [Obsidian](https://obsidian.md) vault: open the `docs` folder as a vault and start at `Home` |
 
 ## Data

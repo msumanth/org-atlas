@@ -145,7 +145,7 @@ th { font-size: 12px; font-weight: 600; color: var(--muted); border-top: 0; whit
 .field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; text-transform: none; }
 .field.inline { flex: 1 1 260px; }
 .field > span:first-child::first-letter { text-transform: uppercase; }
-input:not([type="checkbox"]):not([type="file"]), select, textarea { min-height: 44px; width: 100%; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--ink); padding: 8px 12px; font-weight: 400; }
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea { min-height: 44px; width: 100%; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--ink); padding: 8px 12px; font-weight: 400; }
 textarea { resize: vertical; line-height: 1.5; }
 input[type="file"] { font-size: 14px; }
 .content button:not(.primary):not(.link):not(.side-foot) { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-weight: 500; }
@@ -177,3 +177,17 @@ fieldset.field legend { padding: 0; margin-bottom: 6px; }
   body, .shell { background: #fff; }
   .content { padding: 0; }
 }
+
+/* --- hardening: administrators, change log, per-person data --- */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pad-x { padding: 0 16px 8px; margin: 0; max-width: 72ch; }
+.content button.danger:not(.primary):not(.link):not(.side-foot) { border-color: var(--warn); color: var(--warn); }
+.content button.danger:not(.primary):not(.link):not(.side-foot):hover:not(:disabled) { background: var(--warn-soft); }
+.detail-list { margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+.detail-list li { overflow-wrap: anywhere; }
+td.nowrap { white-space: nowrap; }
+.choice { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; font-size: 14px; }
+.choice input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
+fieldset.choices { border: 0; padding: 0; margin: 0; min-width: 0; }
+.choice span { display: flex; flex-direction: column; gap: 2px; }
+td button, td a.button { white-space: nowrap; }

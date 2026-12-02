@@ -12,6 +12,15 @@ Newest first. Each entry: what was decided, and why.
 
 ## 2026-12-01
 
+- **Sixth phase: pilot hardening.** Named administrators, a change log, updating an import, undoing a merge, one person's data, and an HTTPS setup. See [[Pilot Hardening]].
+- **The main administrator token is now the owner's.** Other administrators get their own token; only the owner adds or removes them.
+- **Every administrator change is logged**, with who and what, and never a token or link.
+- **An import can now update in place and keeps every answer.** This replaces "an import replaces everything" below; starting again is still offered.
+- **An update never removes a person or task**, because answers may refer to them. It names them instead.
+- **Deleting a person's answers also removes their votes from the map** and recomputes what was derived from them. Their org chart line and logged volume stay, as the organization's records.
+- **A wrong merge is undone by an administrator, not by the feed**, and the pair is not asked about again.
+- **The HTTPS setup has no default token or password** and will not start without them.
+
 - **Fifth phase: validation and reports.** See [[Validation and Reports]].
 - **Answers are checked against the log for volume only.** A log cannot show how long work takes, so time answers stay unverified, and the notes say so.
 - **Full automation is charged for its measured mistakes; AI-assist is not**, on the assumption that review catches them.

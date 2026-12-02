@@ -74,7 +74,12 @@ def clear_graph(session: Session) -> None:
     session.execute(delete(Node))
 
 
-def build_graph(session: Session, rows: dict[str, list[dict]], process_name: str, sample: bool = False) -> tuple[dict, list[str]]:
+def build_graph(session: Session, rows: dict[str, list[dict]], process_name: str, sample: bool = False,
+                mode: str = "replace") -> tuple[dict, list[str]]:
+    """mode "replace": start again. mode "update": lay these records over what is there, keeping
+    every answer, link and anything people added."""
+    if mode not in ("replace", "update"):
+        raise ImportProblem(["The import must either replace or update."])
     org_chart = rows.get("org_chart") or []
     events = rows.get("event_log") or []
     sop = rows.get("sop_tasks") or []
@@ -220,18 +225,23 @@ def build_graph(session: Session, rows: dict[str, list[dict]], process_name: str
         edge("performs", role, task)
         edge("uses", task, system)
 
-    # Everything checked and built: only now replace what is there.
-    clear_graph(session)
-    session.add_all(nodes.values())
-    session.flush()
-    session.add_all(people)
-    session.add_all(edges.values())
+    # Everything checked and built: only now change what is there.
+    kept: dict = {}
+    if mode == "update":
+        kept = _lay_over(session, nodes, people, edges, warnings)
+    else:
+        clear_graph(session)
+        session.add_all(nodes.values())
+        session.flush()
+        session.add_all(people)
+        session.add_all(edges.values())
+        # Things recorded about tasks that no longer exist: language-model output, walkthroughs, shadow runs.
+        for stale in ("wording", "ai_pairs", "specs", "walkthroughs", "shadow_runs"):
+            set_setting(session, stale, None)
     set_setting(session, "process", {"name": process_name, "sample": sample})
-    # Things recorded about tasks that no longer exist: language-model output, walkthroughs, shadow runs.
-    for stale in ("wording", "ai_pairs", "specs", "walkthroughs", "shadow_runs"):
-        set_setting(session, stale, None)
     session.commit()
     summary = {
+        **kept,
         "roles": sum(1 for n in nodes.values() if n.type == "role"),
         "tasks": sum(1 for n in nodes.values() if n.type == "task"),
         "systems": sum(1 for n in nodes.values() if n.type == "system"),
@@ -239,6 +249,53 @@ def build_graph(session: Session, rows: dict[str, list[dict]], process_name: str
         "handoffs_from_records": sum(1 for e in edges.values() if e.type == "hands_off_to"),
     }
     return summary, warnings
+
+
+def _lay_over(session: Session, nodes: dict[str, Node], people: list[Person], edges: dict[tuple, Edge],
+              warnings: list[str]) -> dict:
+    """Update in place. Record facts are refreshed; anything people said or added is left alone."""
+    from sqlalchemy import func, select
+
+    existing_nodes = {n.id: n for n in session.scalars(select(Node))}
+    existing_people = {p.id: p for p in session.scalars(select(Person))}
+    existing_edges = {(e.type, e.src, e.dst): e for e in session.scalars(select(Edge))}
+
+    new_tasks = 0
+    for nid, node in nodes.items():
+        current = existing_nodes.get(nid)
+        if current is None:
+            session.add(node)
+            new_tasks += node.type == "task"
+        else:
+            current.name = node.name
+            current.props = {**current.props, **node.props}  # record facts win; answers are other keys
+    session.flush()
+
+    new_people = 0
+    for person in people:
+        current = existing_people.get(person.id)
+        if current is None:
+            session.add(person)
+            new_people += 1
+        else:
+            current.name, current.role_id = person.name, person.role_id
+
+    for key, edge in edges.items():
+        current = existing_edges.get(key)
+        if current is None:
+            session.add(edge)
+        else:
+            current.props = {**current.props, **edge.props}  # status and votes stay as people left them
+
+    gone_tasks = sorted(n.name for nid, n in existing_nodes.items()
+                        if n.type == "task" and nid not in nodes and n.props.get("origin") in ("event_log", "sop"))
+    if gone_tasks:
+        warnings.append("No longer in the records, but kept with their answers: " + ", ".join(gone_tasks) + ".")
+    gone_people = sorted(p.name for pid, p in existing_people.items() if pid not in {x.id for x in people})
+    if gone_people:
+        warnings.append("No longer in the org chart, but kept with their answers and links: " + ", ".join(gone_people) + ".")
+    return {"new_tasks": new_tasks, "new_people": new_people,
+            "answers_kept": session.scalar(select(func.count()).select_from(Answer))}
 
 
 def import_records(session: Session, folder: Path = SAMPLE_DIR) -> dict:

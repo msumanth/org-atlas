@@ -57,6 +57,7 @@ export default function ImportPage() {
   const [name, setName] = useState("");
   const [dayFirst, setDayFirst] = useState(false);
   const [agreed, setAgreed] = useState(false);
+  const [mode, setMode] = useState<"update" | "replace">("update");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
@@ -88,7 +89,8 @@ export default function ImportPage() {
   const unmapped = KINDS.flatMap(({ kind, title }) =>
     chosen[kind] ? fields[kind].filter((f) => f.required && !chosen[kind]!.mapping[f.field]).map((f) => `${title}: ${f.field.replace(/_/g, " ")}`) : [],
   );
-  const ready = Boolean(chosen.org_chart) && name.trim() !== "" && agreed && unmapped.length === 0 && !busy;
+  const ready =
+    Boolean(chosen.org_chart) && name.trim() !== "" && (mode === "update" || agreed) && unmapped.length === 0 && !busy;
 
   const finish = async (run: () => Promise<ImportResult>) => {
     setBusy(true);
@@ -110,6 +112,7 @@ export default function ImportPage() {
     const form = new FormData();
     form.set("process_name", name);
     form.set("dayfirst", String(dayFirst));
+    form.set("mode", mode);
     const mapping: Record<string, Record<string, string>> = {};
     for (const { kind } of KINDS) {
       const c = chosen[kind];
@@ -181,19 +184,39 @@ export default function ImportPage() {
       })}
 
       <section className="panel pad">
-        <h2>Replace what is there</h2>
-        <p>
-          Importing replaces the current process ({me?.process.name}) and deletes every answer and personal link
-          collected for it. This cannot be undone.
-        </p>
+        <h2>What to do with what is there</h2>
+        <fieldset className="choices">
+          <legend className="sr-only">Update or start again</legend>
+          <label className="choice">
+            <input type="radio" name="mode" checked={mode === "update"} onChange={() => setMode("update")} />
+            <span>
+              <span className="strong">Update {me?.process.name}</span>
+              <span className="muted small">
+                For a newer export of the same process. Volumes, roles and new tasks are refreshed. Every answer,
+                personal link and task people added is kept. People and tasks missing from the new files are kept too,
+                and listed so you can check them.
+              </span>
+            </span>
+          </label>
+          <label className="choice">
+            <input type="radio" name="mode" checked={mode === "replace"} onChange={() => setMode("replace")} />
+            <span>
+              <span className="strong">Start again</span>
+              <span className="muted small">
+                For a different process. Deletes the current graph and every answer and personal link collected for it.
+                This cannot be undone.
+              </span>
+            </span>
+          </label>
+        </fieldset>
         <label className="check-row">
           <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-          I understand the current graph, answers and links will be deleted
+          I understand that starting again, or loading the sample, deletes the current graph, answers and links
         </label>
         {unmapped.length > 0 && <p className="muted small">Still to choose: {unmapped.join("; ")}.</p>}
         <div className="row">
           <button type="submit" className="primary" disabled={!ready}>
-            {busy ? "Importing" : "Import and replace"}
+            {busy ? "Importing" : mode === "update" ? "Import and update" : "Import and start again"}
           </button>
           <button type="button" disabled={!agreed || busy} onClick={() => void finish(api.loadSample)}>
             Load the invented sample instead
@@ -219,6 +242,12 @@ export default function ImportPage() {
             {result.summary.people} people, {result.summary.roles} roles, {result.summary.tasks} tasks,{" "}
             {result.summary.systems} systems, and {result.summary.handoffs_from_records} handoffs found in the log.
           </p>
+          {result.summary.answers_kept !== undefined && (
+            <p>
+              Updated in place: {result.summary.new_tasks} new tasks, {result.summary.new_people} new people, and all{" "}
+              {result.summary.answers_kept} answers kept.
+            </p>
+          )}
           {result.warnings.length > 0 && (
             <>
               <p className="strong">Worth checking:</p>

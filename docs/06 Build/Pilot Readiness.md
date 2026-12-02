@@ -67,12 +67,15 @@ The placeholder numbers moved from code to an Assumptions page: what each option
 
 ## Not ready yet
 
-- **One shared administrator token.** No named administrator accounts, so no record of who changed what.
+> [!note] Updated
+> The struck-through items were dealt with in [[Pilot Hardening]].
+
+- ~~**One shared administrator token.** No named administrator accounts, so no record of who changed what.~~
 - **No single sign-on.** Personal links suit a small pilot; a wider rollout would want the organization's own sign-in.
-- **HTTPS is not set up by the containers.** They serve plain HTTP for local use. Anything reachable by other people needs HTTPS in front.
-- **An import cannot be added to.** A corrected file means importing again and losing the answers collected so far.
+- ~~**HTTPS is not set up by the containers.**~~ An HTTPS setup now exists; it has not been run.
+- ~~**An import cannot be added to.** A corrected file means importing again and losing the answers collected so far.~~
 - **One process per database.**
-- **No backups, no export of answers, and no way to delete one person's answers.**
+- ~~**No export of answers, and no way to delete one person's answers.**~~ Backups are still a command to run by hand.
 - **Individual answers are stored against the person who gave them.** Administrators see only counts in the app, but anyone with database access can see who answered what.
 - Everything under [[First Build#Simplified or missing]] other than sign-in still applies.
 

@@ -45,7 +45,8 @@ export default function AdminLogin() {
           <button type="submit" className="primary" disabled={busy || !token}>
             Sign in
           </button>
-          <p className="muted small">The token is whatever ORG_ATLAS_ADMIN_TOKEN is set to where the API runs.</p>
+          <p className="muted small">The owner's token is whatever ORG_ATLAS_ADMIN_TOKEN is set to where the API runs. Other administrators use the
+            token the owner gave them.</p>
         </form>
       </main>
     </div>

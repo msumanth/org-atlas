@@ -84,6 +84,7 @@ class SessionToken(Base):
     person_id: Mapped[str | None] = mapped_column(ForeignKey("people.id"), nullable=True, index=True)
     is_admin: Mapped[bool] = mapped_column(default=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    actor: Mapped[str | None] = mapped_column(String, nullable=True)  # which administrator; "Owner" for the main token
 
 
 class Acknowledgement(Base):
@@ -101,3 +102,25 @@ class Setting(Base):
 
     key: Mapped[str] = mapped_column(String, primary_key=True)
     value: Mapped[dict] = mapped_column(JSONB)
+
+
+class Admin(Base):
+    """A named administrator. Signs in with their own token; only its hash is stored."""
+    __tablename__ = "admins"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String, unique=True)
+    token_hash: Mapped[str] = mapped_column(String, unique=True)
+    active: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AuditEntry(Base):
+    """One thing an administrator changed, and who did it. Never holds tokens, links or answers."""
+    __tablename__ = "audit"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+    actor: Mapped[str] = mapped_column(String)
+    action: Mapped[str] = mapped_column(String)
+    detail: Mapped[dict] = mapped_column(JSONB, default=dict)

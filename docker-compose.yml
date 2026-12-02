@@ -35,6 +35,14 @@ services:
       ORG_ATLAS_ADMIN_TOKEN: ${ORG_ATLAS_ADMIN_TOKEN:-local-admin}
       # Set to 1 when served over HTTPS, so the sign-in cookie is only sent over HTTPS.
       ORG_ATLAS_COOKIE_SECURE: ${ORG_ATLAS_COOKIE_SECURE:-0}
+      # Optional language model. Leave the provider empty for none. See the README.
+      ORG_ATLAS_AI_PROVIDER: ${ORG_ATLAS_AI_PROVIDER:-}
+      ORG_ATLAS_AI_MODEL: ${ORG_ATLAS_AI_MODEL:-}
+      ORG_ATLAS_AI_KEY: ${ORG_ATLAS_AI_KEY:-}
+      ORG_ATLAS_AI_BASE_URL: ${ORG_ATLAS_AI_BASE_URL:-https://api.openai.com/v1}
+    extra_hosts:
+      # Lets the API container reach a model server running on this machine (e.g. Ollama).
+      - "host.docker.internal:host-gateway"
     depends_on:
       db:
         condition: service_healthy

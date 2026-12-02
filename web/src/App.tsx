@@ -1,5 +1,6 @@
 import { Navigate, NavLink, Outlet, Route, Routes } from "react-router-dom";
 import AdminLogin from "./pages/AdminLogin";
+import AiPage from "./pages/Ai";
 import AssumptionsPage from "./pages/Assumptions";
 import CandidateDetail from "./pages/CandidateDetail";
 import Candidates from "./pages/Candidates";
@@ -26,6 +27,7 @@ function Shell() {
         <NavLink to="/people">People and links</NavLink>
         <NavLink to="/import">Import records</NavLink>
         <NavLink to="/assumptions">Assumptions</NavLink>
+        <NavLink to="/ai">Language model</NavLink>
         <button type="button" className="side-foot" onClick={() => void signOut()}>
           Sign out
         </button>
@@ -59,6 +61,7 @@ export default function App() {
         <Route path="/people" element={<People />} />
         <Route path="/import" element={<ImportPage />} />
         <Route path="/assumptions" element={<AssumptionsPage />} />
+        <Route path="/ai" element={<AiPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

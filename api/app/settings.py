@@ -35,3 +35,13 @@ def notice_hash(text: str) -> str:
 
 def process_info(session: Session) -> dict:
     return {**DEFAULT_PROCESS, **(get_setting(session, "process") or {})}
+
+
+def approved_wording(session: Session) -> dict[str, dict]:
+    """Card wordings a language model proposed and an administrator approved."""
+    return {k: v for k, v in (get_setting(session, "wording") or {}).items() if v.get("status") == "approved"}
+
+
+def suggested_pairs(session: Session) -> set[frozenset[str]]:
+    """Task pairs a language model thinks may be the same work, not yet dismissed."""
+    return {frozenset((p["a"], p["b"])) for p in (get_setting(session, "ai_pairs") or []) if p["status"] == "suggested"}

@@ -26,6 +26,7 @@ from . import analysis, similar
 from .graph import Graph, answers_of
 from .models import Answer, Edge, Node, Person
 from .seed_import import slug
+from .settings import approved_wording, suggested_pairs
 
 HANDOFF_OPTION_LIMIT = 5
 MAX_TASKS_ADDED_PER_PERSON = 5
@@ -144,7 +145,9 @@ def rank(g: Graph, card: Card, task: Node | None, votes: dict | None = None) -> 
     return points, why
 
 
-def build_cards(g: Graph, person: Person, answers: dict[str, dict]) -> list[Card]:
+def build_cards(g: Graph, person: Person, answers: dict[str, dict],
+                wording: dict[str, dict] | None = None, ai_pairs: set[frozenset[str]] | None = None) -> list[Card]:
+    """`wording`: approved rewordings by card key. `ai_pairs`: extra same-work pairs to ask about."""
     role = g.nodes[person.role_id]
     my_tasks = g.tasks_of_role(role.id)
     mine = {t.id for t in my_tasks}
@@ -187,7 +190,8 @@ def build_cards(g: Graph, person: Person, answers: dict[str, dict]) -> list[Card
     for a, b in combinations(g.tasks(), 2):
         if a.id not in mine and b.id not in mine:
             continue
-        if similar.score(a.name, b.name) < similar.ASK_FROM:
+        look_alike = similar.score(a.name, b.name) >= similar.ASK_FROM
+        if not look_alike and frozenset((a.id, b.id)) not in (ai_pairs or ()):
             continue
         if any(h.status != "disputed" and {h.src, h.dst} == {a.id, b.id} for h in g.handoffs()):
             continue  # one feeds the other: two steps, not two names
@@ -200,7 +204,8 @@ def build_cards(g: Graph, person: Person, answers: dict[str, dict]) -> list[Card
             kind="yesno",
             chip=g.props(a.id).get("department", ""),
             tag="Same thing?",
-            source="These two names look alike.",
+            source="These two names look alike." if look_alike
+            else "A language model thought these two might be the same work.",
             question=f"Are “{a.name}” and “{b.name}” the same piece of work?",
             hint="Yes if they are two names for one thing. No if they are different jobs.",
             records=f"same-as: {a.name} and {b.name}",
@@ -371,13 +376,24 @@ def build_cards(g: Graph, person: Person, answers: dict[str, dict]) -> list[Card
             max_length=TASK_NAME_MAX,
         ))
 
+    for card in cards:
+        # An approved rewording replaces the question only while the template still reads as it
+        # did when the rewording was approved. What the answer records never changes.
+        entry = (wording or {}).get(card.key)
+        if entry and entry.get("original") == card.question:
+            card.question = entry["text"]
+
     cards = [c for c in cards if c.key not in answers]
     cards.sort(key=lambda c: (-c.priority, c.key))
     return cards
 
 
+def deck_for(session: Session, g: Graph, person: Person) -> list[Card]:
+    return build_cards(g, person, answers_of(session, person.id), approved_wording(session), suggested_pairs(session))
+
+
 def next_card(session: Session, person: Person) -> Card | None:
-    cards = build_cards(Graph(session), person, answers_of(session, person.id))
+    cards = deck_for(session, Graph(session), person)
     return cards[0] if cards else None
 
 
@@ -552,7 +568,7 @@ def _clean_task_name(g: Graph, person: Person, raw: str) -> str:
 def apply_answer(session: Session, person: Person, card_key: str, value, skip: bool = False) -> str:
     """Apply one answer. Only a card the feed would currently offer this person is accepted."""
     g = Graph(session)
-    available = {c.key: c for c in build_cards(g, person, answers_of(session, person.id))}
+    available = {c.key: c for c in deck_for(session, g, person)}
     card = available.get(card_key)
     if card is None:
         raise CardNotAvailable(card_key)

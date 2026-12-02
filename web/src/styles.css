@@ -158,3 +158,6 @@ input[type="file"] { font-size: 14px; }
 .notice ul, .panel ul { margin: 8px 0 0; padding-left: 20px; }
 .card.form { flex: 0 1 auto; }
 .card.form h1 { font-size: 24px; }
+.spec-title { font-size: 14px; font-weight: 600; }
+.panel li { margin: 4px 0; line-height: 1.5; }
+.two-texts { display: flex; flex-direction: column; gap: 4px; }

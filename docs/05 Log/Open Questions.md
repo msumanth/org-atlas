@@ -53,6 +53,15 @@ See [[Smarter Feed#Simplified or missing]].
 - [ ] Are the ranking points right? They are judgment calls and no real feed has tested them.
 - [ ] Is two agreeing colleagues the right bar for dropping a question, or should it scale with team size?
 
+## Raised by the AI layer
+
+See [[AI Layer#Simplified or missing]].
+
+- [ ] Which provider and model, and is sending task and role names to a hosted provider acceptable to the organization, or must it be a local model?
+- [ ] Who reviews proposed wording, and do they need a second reviewer for yes-or-no cards?
+- [ ] Should requests to the model be logged so there is a record of what left the organization?
+- [ ] Should typed task names be screened before they are sent?
+
 ## People and data
 
 - [ ] What are respondents told about the purpose of the tool? The first-run notice now exists to carry it ([[Pilot Readiness#The first-run notice]]); the wording is still to be written. See [[Question Feed#What respondents are told]].

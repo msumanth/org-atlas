@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import analysis, assumptions, auth, cards
+from . import ai, analysis, assist, assumptions, auth, cards
 from .db import Base, engine, get_session
 from .graph import Graph
 from .importer import FIELDS, read_csv
@@ -158,7 +158,8 @@ def candidate(task_id: str, session: Session = Depends(get_session)) -> dict:
     if task is None or task.type != "task":
         raise HTTPException(404, "No such task")
     return {**analysis.analyse_task(g, task, assumptions.load(session)),
-            "checks": analysis.checks(g, task, get_setting(session, "finance_signoff"))}
+            "checks": analysis.checks(g, task, get_setting(session, "finance_signoff")),
+            "spec": assist.spec_for(session, task_id)}
 
 
 # --- administration ----------------------------------------------------------------
@@ -321,3 +322,68 @@ async def admin_import(
 def admin_load_sample(session: Session = Depends(get_session)) -> dict:
     """Replace the graph and all answers with the invented sample."""
     return {"summary": import_records(session), "warnings": []}
+
+
+# --- language model (optional; see ai.py and assist.py) -------------------------------
+
+def _ai_call(run):
+    """Run something that calls the model, turning its failures into answers an administrator can read."""
+    try:
+        return run()
+    except ai.AIUnavailable as problem:
+        raise HTTPException(503, str(problem))
+    except KeyError:
+        raise HTTPException(404, "No such task")
+
+
+@app.get("/api/admin/ai", dependencies=[Depends(auth.require_admin)])
+def admin_ai(session: Session = Depends(get_session)) -> dict:
+    g = Graph(session)
+    return {
+        **ai.describe(),
+        "tasks": [{"id": t.id, "name": t.name} for t in g.tasks()],
+        "wording": assist.list_wording(session),
+        "pairs": assist.list_pairs(session),
+    }
+
+
+class TaskIn(BaseModel):
+    task_id: str
+
+
+@app.post("/api/admin/ai/wording/propose", dependencies=[Depends(auth.require_admin)])
+def admin_ai_propose(body: TaskIn, session: Session = Depends(get_session)) -> dict:
+    return _ai_call(lambda: assist.propose_wording(session, body.task_id))
+
+
+class DecideIn(BaseModel):
+    keys: list[str]
+    decision: str
+
+
+@app.post("/api/admin/ai/wording/decide", dependencies=[Depends(auth.require_admin)])
+def admin_ai_decide(body: DecideIn, session: Session = Depends(get_session)) -> dict:
+    try:
+        return {"changed": assist.decide_wording(session, body.keys, body.decision)}
+    except ValueError as err:
+        raise HTTPException(422, str(err))
+
+
+@app.post("/api/admin/ai/pairs/suggest", dependencies=[Depends(auth.require_admin)])
+def admin_ai_pairs(session: Session = Depends(get_session)) -> dict:
+    return {"added": _ai_call(lambda: assist.suggest_pairs(session))}
+
+
+class PairIn(BaseModel):
+    a: str
+    b: str
+
+
+@app.post("/api/admin/ai/pairs/dismiss", dependencies=[Depends(auth.require_admin)])
+def admin_ai_dismiss(body: PairIn, session: Session = Depends(get_session)) -> dict:
+    return {"dismissed": assist.dismiss_pair(session, body.a, body.b)}
+
+
+@app.post("/api/admin/candidates/{task_id}/spec", dependencies=[Depends(auth.require_admin)])
+def admin_ai_spec(task_id: str, session: Session = Depends(get_session)) -> dict:
+    return _ai_call(lambda: assist.draft_spec(session, task_id))

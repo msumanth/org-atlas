@@ -75,7 +75,43 @@ export type CandidatesData = {
 };
 
 export type Check = { name: string; status: string; done: boolean };
-export type CandidateData = TaskAnalysis & { checks: Check[] };
+
+export type Spec = {
+  purpose: string;
+  trigger: string;
+  inputs: string[];
+  steps: string[];
+  human_review: string[];
+  failure_handling: string[];
+  shadow_run_measures: string[];
+  open_questions: string[];
+  model: string;
+  at: string;
+  for_option: string | null;
+};
+export type CandidateData = TaskAnalysis & { checks: Check[]; spec: Spec | null };
+
+export type AiWording = {
+  key: string;
+  task: string;
+  task_id: string;
+  kind: string;
+  original: string;
+  text: string;
+  status: "proposed" | "approved" | "rejected" | "failed_check";
+  model: string;
+};
+export type AiPair = { a: string; b: string; a_name: string; b_name: string; reason: string; status: string; state: string };
+export type AiData = {
+  configured: boolean;
+  problem: string | null;
+  provider?: string;
+  model?: string;
+  sent_to?: string;
+  tasks: { id: string; name: string }[];
+  wording: AiWording[];
+  pairs: AiPair[];
+};
 
 export type EdgeStatus = "record" | "confirmed" | "one_side" | "disputed";
 
@@ -212,4 +248,13 @@ export const api = {
   importFields: () => request<ImportFields>("/api/admin/import/fields"),
   importRecords: (form: FormData) => request<ImportResult>("/api/admin/import", { method: "POST", body: form }),
   loadSample: () => request<ImportResult>("/api/admin/load-sample", json("POST")),
+
+  ai: () => request<AiData>("/api/admin/ai"),
+  proposeWording: (taskId: string) =>
+    request<{ proposed: number; failed_check: number }>("/api/admin/ai/wording/propose", json("POST", { task_id: taskId })),
+  decideWording: (keys: string[], decision: "approved" | "rejected") =>
+    request<{ changed: number }>("/api/admin/ai/wording/decide", json("POST", { keys, decision })),
+  suggestPairs: () => request<{ added: number }>("/api/admin/ai/pairs/suggest", json("POST")),
+  dismissPair: (a: string, b: string) => request<{ dismissed: boolean }>("/api/admin/ai/pairs/dismiss", json("POST", { a, b })),
+  draftSpec: (taskId: string) => request<Spec>(`/api/admin/candidates/${encodeURIComponent(taskId)}/spec`, json("POST")),
 };

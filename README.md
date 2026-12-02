@@ -45,6 +45,24 @@ The first start loads the invented sample and answers the feed for every sample 
 
 What is and is not ready for that is listed in `docs/06 Build/Pilot Readiness.md`.
 
+### Optional: a language model
+
+Everything works without one. With one connected, the **Language model** page can propose friendlier card wording, suggest task names that may be the same work, and the 1-3-1 page can draft an automation outline. A person approves or answers in every case. No model is built in and no model name is assumed; you choose both.
+
+```bash
+# A hosted model. Put the key in your shell, not in a file in this repository.
+ORG_ATLAS_AI_PROVIDER=anthropic ORG_ATLAS_AI_MODEL=<model name> ORG_ATLAS_AI_KEY=<key> docker compose up --build
+
+# Any server that speaks the OpenAI chat-completions API, including OpenAI itself
+ORG_ATLAS_AI_PROVIDER=openai ORG_ATLAS_AI_MODEL=<model name> ORG_ATLAS_AI_KEY=<key> docker compose up --build
+
+# A model on your own machine with Ollama: nothing leaves the machine, and no key is needed
+ORG_ATLAS_AI_PROVIDER=openai ORG_ATLAS_AI_MODEL=<a model you have pulled> \
+  ORG_ATLAS_AI_BASE_URL=http://host.docker.internal:11434/v1 docker compose up --build
+```
+
+What is sent to the model: task, role, department and system names, card texts, and combined answers. Never people's names, links, or who answered what. Details and limits are in `docs/06 Build/AI Layer.md`.
+
 ### Without Docker
 
 You need Python 3.11+, Node 20+ and a local PostgreSQL 16 on port 5432. `bash scripts/dev.sh --demo` creates the sample database, installs dependencies, loads the sample and starts the API (port 8000) and the web app (port 5173, with live reload). Sign in at http://localhost:5173/admin with `local-admin`. `--fresh` loads the sample with no answers; no flag keeps what is in the database.
@@ -63,7 +81,7 @@ docker compose run --rm -e DATABASE_URL=postgresql+psycopg://orgatlas:orgatlas@d
 
 | Folder | Contents |
 | --- | --- |
-| `api/app` | FastAPI service: graph tables, sign-in, record import, card rules, analysis |
+| `api/app` | FastAPI service: graph tables, sign-in, record import, card rules, analysis, optional language model |
 | `api/seed/sample` | Invented procure-to-pay records used as the sample |
 | `api/tests` | Tests, run against PostgreSQL |
 | `web` | React app: feed, process map, candidates, 1-3-1 page, set-up pages |

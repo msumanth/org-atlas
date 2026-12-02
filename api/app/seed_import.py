@@ -223,6 +223,8 @@ def build_graph(session: Session, rows: dict[str, list[dict]], process_name: str
     session.add_all(people)
     session.add_all(edges.values())
     set_setting(session, "process", {"name": process_name, "sample": sample})
+    for stale in ("wording", "ai_pairs", "specs"):  # language-model output about tasks that no longer exist
+        set_setting(session, stale, None)
     session.commit()
     summary = {
         "roles": sum(1 for n in nodes.values() if n.type == "role"),

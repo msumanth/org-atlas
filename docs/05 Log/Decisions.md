@@ -12,6 +12,11 @@ Newest first. Each entry: what was decided, and why.
 
 ## 2026-12-01
 
+- **Fourth phase: an optional language model.** See [[AI Layer]].
+- **The model and provider are chosen by configuration.** No model name is built in. Hosted providers and a local model are both supported.
+- **A person has the last word on everything the model produces.** Wording needs an administrator's approval; suggested merges are answered by the people who do the work; outlines are labelled unreviewed drafts.
+- **No people's names, ids or individual answers are sent to the model.**
+- **The feed itself still runs on rules.** The model never picks a card or writes to the graph.
 - **Third phase: a smarter feed.** People can add tasks, two names for the same work can be merged, a comparison card was added, and the next card is ranked. See [[Smarter Feed]].
 - **Merging never deletes.** Two names confirmed as the same work are folded together when read; both stay stored.
 - **Two names are the same only when every team that does either one agrees**, and one no keeps them apart.

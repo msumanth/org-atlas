@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, type CandidateData, type OptionKey, type OptionNumbers } from "../api";
+import { api, type CandidateData, type OptionKey, type OptionNumbers, type Spec } from "../api";
 import { useSession } from "../session";
 
 const BLURB: Record<OptionKey, string> = {
@@ -17,6 +17,8 @@ export default function CandidateDetail() {
   const { me } = useSession();
   const [data, setData] = useState<CandidateData | null>(null);
   const [error, setError] = useState("");
+  const [drafting, setDrafting] = useState(false);
+  const [specError, setSpecError] = useState("");
 
   useEffect(() => {
     setData(null);
@@ -25,6 +27,19 @@ export default function CandidateDetail() {
 
   if (error) return <p className="notice" role="alert">{error}</p>;
   if (!data) return <p className="muted">Loading</p>;
+
+  const draft = async () => {
+    setDrafting(true);
+    setSpecError("");
+    try {
+      const spec = await api.draftSpec(taskId);
+      setData((current) => (current ? { ...current, spec } : current));
+    } catch (e) {
+      setSpecError((e as Error).message);
+    } finally {
+      setDrafting(false);
+    }
+  };
 
   const recommended = data.recommendation.option;
   const rework = percent(data.rework_rate_record);
@@ -97,6 +112,70 @@ export default function CandidateDetail() {
           </div>
         </div>
       </section>
+
+      <section className="stack">
+        <h2 className="step">Automation outline</h2>
+        <div className="panel pad">
+          {data.spec ? (
+            <SpecView spec={data.spec} />
+          ) : (
+            <p className="muted">
+              No outline yet. A language model can draft one from the facts on this page, for an engineer to review.
+            </p>
+          )}
+          {specError && (
+            <p className="notice" role="alert">
+              {specError}
+            </p>
+          )}
+          <div className="row">
+            <button type="button" disabled={drafting} onClick={draft}>
+              {drafting ? "Drafting" : data.spec ? "Draft it again" : "Draft an outline"}
+            </button>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}
+
+const SPEC_SECTIONS: [keyof Spec, string][] = [
+  ["inputs", "What it needs"],
+  ["steps", "Steps"],
+  ["human_review", "Where a person checks"],
+  ["failure_handling", "When it goes wrong"],
+  ["shadow_run_measures", "What to measure in a shadow run"],
+  ["open_questions", "Open questions"],
+];
+
+function SpecView({ spec }: { spec: Spec }) {
+  return (
+    <>
+      <p className="notice">
+        Draft written by a language model ({spec.model}) on {new Date(spec.at).toLocaleDateString()}
+        {spec.for_option ? `, for the option “${spec.for_option}”` : ""}. Nobody has reviewed it. Check every line
+        against the facts above before relying on it.
+      </p>
+      {spec.purpose && <p className="problem">{spec.purpose}</p>}
+      {spec.trigger && (
+        <p>
+          <span className="strong">Starts when: </span>
+          {spec.trigger}
+        </p>
+      )}
+      {SPEC_SECTIONS.map(([field, title]) => {
+        const items = spec[field] as string[];
+        return items.length ? (
+          <div key={field}>
+            <h3 className="spec-title">{title}</h3>
+            <ul>
+              {items.map((item, index) => (
+                <li key={index}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null;
+      })}
     </>
   );
 }
@@ -120,11 +199,14 @@ function OptionCard({ option, recommended }: { option: OptionNumbers; recommende
         {recommended && <span className="flag badge">Recommended</span>}
       </div>
       <p className="muted small blurb">{BLURB[option.key]}</p>
-      <Line label="Hours freed a month" value={option.hours_freed === null ? "Unknown" : String(option.hours_freed)} />
+      <Line label="Hours freed a month" value={na ? "0" : option.hours_freed === null ? "Unknown" : String(option.hours_freed)} />
       <Line label="Build cost" value={money(option.build_cost)} />
       <Line label="Run cost" value={`${money(option.run_cost)} a month`} />
-      <Line label="Payback" value={na ? "n/a" : option.payback_months ? `${option.payback_months} months` : "Does not pay back"} />
-      <Line label="Value over 3 years" value={na || npv === undefined ? "n/a" : money(npv)} />
+      <Line
+        label="Payback"
+        value={na ? "n/a" : option.hours_freed === null ? "Unknown" : option.payback_months ? `${option.payback_months} months` : "Does not pay back"}
+      />
+      <Line label="Value over 3 years" value={na ? "n/a" : npv === undefined ? "Unknown" : money(npv)} />
       <Line label="Risk score" value={`${option.risk.score}, ${option.risk.label}`} />
     </div>
   );

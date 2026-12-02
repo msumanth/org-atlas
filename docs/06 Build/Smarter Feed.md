@@ -71,7 +71,7 @@ This replaces the fixed order in [[First Build]] and is a simple version of the 
 
 ## Simplified or missing
 
-- **Name matching knows no acronyms or synonyms.** "PO" and "purchase order" do not match. It decides who gets asked, never the answer.
+- **Name matching knows no acronyms or synonyms.** "PO" and "purchase order" do not match. It decides who gets asked, never the answer. A language model can now suggest such pairs; see [[AI Layer]].
 - **Only tasks are merged**, not systems, roles or the things that move between tasks.
 - **A wrong merge cannot be undone in the app.** Nothing is lost, but reversing it means changing the stored edge by hand.
 - **A merged task can end up with two roles.** Cost and recommendation use the first one, from the records.

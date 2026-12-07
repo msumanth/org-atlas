@@ -18,7 +18,10 @@ MAX_ERRORS_SHOWN = 15
 FIELDS = {
     "org_chart": [("person_id", True), ("name", False), ("role", True), ("department", True)],
     "loaded_cost": [("role", True), ("hourly_rate", True)],
-    "event_log": [("case_id", True), ("activity", True), ("user", True), ("timestamp", True), ("system", False)],
+    # timestamp is when the step was completed. started_at is optional: where the system records
+    # when work on the step began, the time between the two measures how long the step takes.
+    "event_log": [("case_id", True), ("activity", True), ("user", True), ("timestamp", True),
+                  ("started_at", False), ("system", False)],
     "sop_tasks": [("task", True), ("role", True), ("system", False), ("frequency", False)],
 }
 LABELS = {
@@ -108,6 +111,14 @@ def read_csv(data: bytes, kind: str, mapping: dict[str, str] | None = None, dayf
             except (ValueError, OverflowError):
                 problem(line, f"cannot read “{values['timestamp']}” as a date and time.")
                 continue
+            if values["started_at"]:
+                try:
+                    values["started_at"] = _timestamp(values["started_at"], dayfirst)
+                except (ValueError, OverflowError):
+                    problem(line, f"cannot read the start time “{values['started_at']}” as a date and time.")
+                    continue
+            else:
+                values["started_at"] = None
             values["system"] = values["system"] or UNKNOWN_SYSTEM
         elif kind == "sop_tasks":
             frequency = values["frequency"].lower()

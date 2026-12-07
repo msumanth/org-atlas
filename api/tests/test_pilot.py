@@ -156,7 +156,8 @@ def test_import_with_mapped_columns_replaces_the_sample(admin, session):
     reply = upload(admin, {"org_chart": ORG, "event_log": LOG, "sop_tasks": SOP, "loaded_cost": COST})
     assert reply.status_code == 200, reply.text
     body = reply.json()
-    assert body["summary"] == {"roles": 2, "tasks": 5, "systems": 4, "people": 3, "handoffs_from_records": 2}
+    assert body["summary"] == {"roles": 2, "tasks": 5, "systems": 4, "people": 3, "handoffs_from_records": 2,
+                               "tasks_with_logged_time": 0}
     notes = " ".join(body["warnings"])
     assert "x9" in notes            # a log user missing from the org chart
     assert "sometimes" in notes     # a frequency it could not read

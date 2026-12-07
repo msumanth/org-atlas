@@ -11,6 +11,9 @@ Promises this module keeps:
    as the same work when every team that does either one agrees.
 3. The next card is the one that would settle the most (see `rank`), and a
    question enough colleagues have already agreed on is not asked again.
+4. A timer card asks for a measurement, not an opinion: the person starts and
+   stops a clock while doing the task. It can be put off until they next do
+   that task, which no other card can.
 
 No language model is involved. Card keys are "<rule>|<target id>[|<extra>]".
 """
@@ -35,6 +38,9 @@ MAX_PAIR_CARDS_PER_PERSON = 3
 TASK_NAME_MIN, TASK_NAME_MAX = 3, 60
 # A yes/no about a task is not asked again once this many colleagues agree and nobody disagrees.
 SETTLED_BY = 2
+# Timings one person is asked for per task, and the shortest and longest a single timing may be.
+TIMINGS_PER_PERSON = 3
+TIMER_MIN_MINUTES, TIMER_MAX_MINUTES = 0.1, 8 * 60
 
 DURATION_OPTIONS = [("3", "Under 5 minutes"), ("10", "5 to 15 minutes"), ("30", "15 to 60 minutes"), ("90", "Over an hour")]
 FREQUENCY_OPTIONS = [("21", "Every day"), ("4", "Every week"), ("1", "Every month"), ("0.25", "Less often")]
@@ -70,6 +76,7 @@ BASE = {
     "exception": 40,
     "volume_check": 20,       # a cross-check against the log, once the inputs are in
     "pairwise": 10,
+    "timed": 5,               # last: it can only be answered while doing the task
 }
 
 
@@ -80,7 +87,7 @@ class CardNotAvailable(Exception):
 @dataclass
 class Card:
     key: str
-    kind: str  # "yesno", "select", "pair" (two options, pick one) or "text"
+    kind: str  # "yesno", "select", "pair" (two options, pick one), "text" or "timer" (start and stop a clock)
     chip: str
     tag: str
     source: str
@@ -130,7 +137,7 @@ def rank(g: Graph, card: Card, task: Node | None, votes: dict | None = None) -> 
     props = g.props(task.id)
 
     blocking = {
-        "duration": props.get("minutes_per_run") is None,
+        "duration": analysis.time_evidence(props)["minutes"] is None,
         "frequency": props.get("runs_per_month") is None,
         "rubric": sum(1 for k, _, _ in RUBRIC if props.get(k) is not None) < analysis.A.MIN_RUBRIC_ANSWERS,
     }.get(rule, False)
@@ -156,7 +163,8 @@ def build_cards(g: Graph, person: Person, answers: dict[str, dict],
     cards: list[Card] = []
 
     def add(card: Card, task: Node | None = None, votes: dict | None = None) -> None:
-        card.priority, card.why = rank(g, card, task, votes)
+        card.priority, why = rank(g, card, task, votes)
+        card.why = why or card.why
         cards.append(card)
 
     # --- handoffs someone else reported that touch this person's work ------------
@@ -358,6 +366,25 @@ def build_cards(g: Graph, person: Person, answers: dict[str, dict],
                 options=_opts([(value, label) for value, label, _, _ in VOLUME_BRACKETS]),
             ))
 
+    # --- time it: a real timing, wherever the log cannot say how long a task takes -------
+    for t in my_tasks:
+        props = g.props(t.id)
+        if analysis.time_evidence(props)["logged"] is not None or _value(answers, f"duration|{t.id}") is None:
+            continue  # the log already measures it, or there is no estimate yet to hold a timing against
+        taken = len((props.get("timed_samples") or {}).get(person.id, []))
+        if taken < TIMINGS_PER_PERSON:
+            add(Card(
+                key=f"timed|{t.id}|{taken}",
+                kind="timer",
+                chip=props.get("department", ""),
+                tag="Time it",
+                source="No record shows how long this takes, so a few real timings are the check on everyone's estimate.",
+                question=f"Next time you do “{t.name}”, time it.",
+                hint="Tap start when you begin and stop when you finish. Not doing it now? Leave it for later.",
+                records=f"one timed run of {t.name}",
+                why=f"Timing {taken + 1} of {TIMINGS_PER_PERSON}." if taken else "",
+            ))
+
     # --- which of two takes longer: only where this person's own answers cannot tell ----
     timed = [(t, _value(answers, f"duration|{t.id}")) for t in my_tasks]
     same_bucket = [(a, b) for (a, da), (b, db) in combinations(timed, 2) if da is not None and da == db]
@@ -409,9 +436,20 @@ def deck_for(session: Session, g: Graph, person: Person) -> list[Card]:
     return build_cards(g, person, answers_of(session, person.id), approved_wording(session), suggested_pairs(session))
 
 
-def next_card(session: Session, person: Person) -> Card | None:
+def next_card(session: Session, person: Person, later: set[str] = frozenset(),
+              timing: str | None = None) -> tuple[Card | None, int]:
+    """The card to show, and how many timer cards are waiting for later.
+
+    `later`: timer cards this person has put off for now. Only timer cards can be put off.
+    `timing`: a timer card whose clock is running on their device, which stays in front until stopped.
+    """
     cards = deck_for(session, Graph(session), person)
-    return cards[0] if cards else None
+    running = next((c for c in cards if c.kind == "timer" and c.key == timing), None)
+    if running:
+        return running, 0
+    put_off = [c for c in cards if c.kind == "timer" and c.key in later]
+    rest = [c for c in cards if c not in put_off]
+    return (rest[0] if rest else None), len(put_off)
 
 
 # --- writers: one graph write each -------------------------------------------
@@ -472,6 +510,20 @@ def _write_duration(session, g, person, parts, value) -> str:
     votes = {**task.props.get("duration_answers", {}), person.id: float(value)}
     task.props = {**task.props, "duration_answers": votes, "minutes_per_run": round(mean(votes.values()), 1)}
     return f"time per run on {task.name}"
+
+
+def _write_timed(session, g, person, parts, value) -> str:
+    task = g.nodes[parts[1]]
+    samples = dict(task.props.get("timed_samples", {}))
+    samples[person.id] = [*samples.get(person.id, []), float(value)]
+    task.props = {**task.props, "timed_samples": samples}
+    return f"a timed run of {task.name}: {_minutes_words(float(value))}"
+
+
+def _minutes_words(minutes: float) -> str:
+    if minutes < 1:
+        return f"{round(minutes * 60)} seconds"
+    return f"{minutes:.1f} minutes".replace(".0 ", " ")
 
 
 def _write_frequency(session, g, person, parts, value) -> str:
@@ -568,6 +620,7 @@ WRITERS = {
     "handoff_next": _write_handoff_next,
     "confirm_handoff": _write_confirm_handoff,
     "duration": _write_duration,
+    "timed": _write_timed,
     "frequency": _write_frequency,
     "system": _write_system,
     "volume_check": _write_volume_check,
@@ -617,6 +670,14 @@ def apply_answer(session: Session, person: Person, card_key: str, value, skip: b
             if not isinstance(value, str):
                 raise ValueError("this card needs some text")
             value = _clean_task_name(g, person, value)
+        elif card.kind == "timer":
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValueError("this card needs a time in minutes")
+            if value < TIMER_MIN_MINUTES:
+                raise ValueError("That was only a few seconds. Start the timer when you begin the task.")
+            if value > TIMER_MAX_MINUTES:
+                raise ValueError("That ran for over 8 hours, so it was probably left running. Time it again.")
+            value = round(float(value), 2)  # to the nearest second or so: short tasks need it
         elif value not in {o["value"] for o in card.options}:
             raise ValueError("not one of this card's options")
         saved = WRITERS[parts[0]](session, g, person, parts, value)

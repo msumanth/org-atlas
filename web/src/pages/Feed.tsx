@@ -4,6 +4,35 @@ import { useSession } from "../session";
 import Landing from "./Landing";
 
 const SWIPE_DISTANCE = 60;
+const TIMER_STORE = "org-atlas-timer";
+
+/** A clock started on this device. Kept in the browser so closing the page does not lose it. */
+type Running = { key: string; startedAt: number; stoppedAt?: number };
+
+function readTimer(): Running | null {
+  try {
+    const stored = JSON.parse(localStorage.getItem(TIMER_STORE) ?? "null") as Running | null;
+    return stored && typeof stored.key === "string" && typeof stored.startedAt === "number" ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeTimer(timer: Running | null) {
+  try {
+    if (timer) localStorage.setItem(TIMER_STORE, JSON.stringify(timer));
+    else localStorage.removeItem(TIMER_STORE);
+  } catch {
+    // Storage is unavailable: the clock still runs while the page stays open.
+  }
+}
+
+function clock(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(seconds / 3600);
+  const rest = `${String(Math.floor((seconds % 3600) / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+  return hours ? `${hours}:${rest}` : rest;
+}
 
 export default function Feed() {
   const { me, refresh, signOut } = useSession();
@@ -67,38 +96,100 @@ function Cards() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [text, setText] = useState("");
+  // Timer cards put off until the person next does the task. Held for this visit only.
+  const [later, setLater] = useState<string[]>([]);
+  const [running, setRunning] = useState<Running | null>(readTimer);
+  const [now, setNow] = useState(Date.now());
   const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
-    api.nextCard().then(setState).catch((e: Error) => setError(e.message));
+    const timer = readTimer();
+    api
+      .nextCard([], timer?.key ?? null)
+      .then((next) => {
+        // A clock whose card is gone (answered on another device, say) has nothing to save to.
+        if (timer && next.card?.key !== timer.key) {
+          writeTimer(null);
+          setRunning(null);
+        }
+        setState(next);
+      })
+      .catch((e: Error) => setError(e.message));
   }, []);
 
+  useEffect(() => {
+    if (!running || running.stoppedAt) return;
+    setNow(Date.now());
+    const tick = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(tick);
+  }, [running]);
+
   const card = state?.card ?? null;
+  const timing = card?.kind === "timer" && running?.key === card.key ? running : null;
+
+  const stopTimer = () => {
+    writeTimer(null);
+    setRunning(null);
+  };
 
   const send = useCallback(
-    async (value: boolean | string | null, skip = false) => {
-      if (!card || busy) return;
+    async (value: boolean | string | number | null, skip = false): Promise<"saved" | "refused" | "failed"> => {
+      if (!card || busy) return "failed";
       setBusy(true);
       setError("");
       try {
-        const next = await api.answer(card.key, value, skip);
+        const next = await api.answer(card.key, value, skip, later);
         setState(next);
         setText("");
         setStatus(skip ? "Skipped" : `Saved: ${next.saved}`);
+        return "saved";
       } catch (e) {
         setError((e as Error).message);
         // A rejected entry (a task name that is too short, say) keeps the card; anything else reloads it.
-        if (!(e instanceof ApiError && e.status === 422)) api.nextCard().then(setState).catch(() => undefined);
+        if (e instanceof ApiError && e.status === 422) return "refused";
+        api.nextCard(later, readTimer()?.key ?? null).then(setState).catch(() => undefined);
+        return "failed";
       } finally {
         setBusy(false);
       }
     },
-    [busy, card],
+    [busy, card, later],
   );
+
+  const startTimer = () => {
+    if (!card) return;
+    const started = { key: card.key, startedAt: Date.now() };
+    writeTimer(started);
+    setRunning(started);
+    setError("");
+    setStatus("Timing. You can close this page; the clock keeps running.");
+  };
+
+  const saveTiming = async () => {
+    if (!timing) return;
+    // Freeze the clock first, so a failed save can be tried again without the time running on.
+    const stopped = { ...timing, stoppedAt: timing.stoppedAt ?? Date.now() };
+    writeTimer(stopped);
+    setRunning(stopped);
+    const minutes = Math.round(((stopped.stoppedAt - stopped.startedAt) / 60000) * 100) / 100;
+    if ((await send(minutes)) !== "failed") stopTimer(); // saved or refused: this clock is finished
+  };
+
+  const showLater = async (keys: string[]) => {
+    setLater(keys);
+    setError("");
+    try {
+      setState(await api.nextCard(keys));
+      setStatus(keys.length ? "Left for later" : "Swipe or tap to answer");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!card || (event.target as HTMLElement).tagName === "INPUT") return;
+      if (card.kind === "timer") return; // a timing is started and stopped on purpose, never by a stray key
       if (event.key === "ArrowUp") void send(null, true);
       if (card.kind === "yesno") {
         if (event.key === "ArrowRight") void send(true);
@@ -115,7 +206,7 @@ function Cards() {
   const onTouchEnd = (event: TouchEvent) => {
     const start = touchStart.current;
     touchStart.current = null;
-    if (!start || !card) return;
+    if (!start || !card || card.kind === "timer") return;
     const touch = event.changedTouches[0];
     const dx = touch.clientX - start.x;
     const dy = touch.clientY - start.y;
@@ -185,6 +276,16 @@ function Cards() {
                   ))}
                 </div>
               )}
+              {timing && (
+                <div>
+                  <p className="clock" role="timer" aria-label="Time so far">
+                    {clock((timing.stoppedAt ?? now) - timing.startedAt)}
+                  </p>
+                  <p className="muted small clock-note">
+                    Started at {new Date(timing.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+                  </p>
+                </div>
+              )}
               <div className="spacer" />
               {card.why && <p className="why">{card.why}</p>}
               <div className="records">
@@ -218,7 +319,30 @@ function Cards() {
                 </button>
               </div>
             )}
-            {card.kind !== "text" && (
+            {card.kind === "timer" &&
+              (timing ? (
+                <div className="timer-actions">
+                  <button type="button" className="primary big" disabled={busy} onClick={() => void saveTiming()}>
+                    {timing.stoppedAt ? "Save this timing" : "Stop and save"}
+                  </button>
+                  <button type="button" className="skip" disabled={busy} onClick={stopTimer}>
+                    {timing.stoppedAt ? "Discard it" : "Cancel this timing"}
+                  </button>
+                </div>
+              ) : (
+                <div className="timer-actions">
+                  <button type="button" className="primary big" disabled={busy} onClick={startTimer}>
+                    Start timer
+                  </button>
+                  <button type="button" className="primary big ghost" disabled={busy} onClick={() => void showLater([...later, card.key])}>
+                    Later, when I next do it
+                  </button>
+                  <button type="button" className="skip" disabled={busy} onClick={() => send(null, true)}>
+                    Don't ask me to time this
+                  </button>
+                </div>
+              ))}
+            {card.kind !== "text" && card.kind !== "timer" && (
               <button type="button" className="skip" disabled={busy} onClick={() => send(null, true)}>
                 <Chevron direction="up" /> Not me, skip
               </button>
@@ -228,10 +352,21 @@ function Cards() {
           <article className="card done">
             <h1>{state ? "Nothing waiting for you" : "Loading"}</h1>
             {state && <p>New questions appear here when a colleague's answer touches your work.</p>}
+            {state && state.timers_waiting > 0 && (
+              <>
+                <p>
+                  {state.timers_waiting === 1 ? "One timing is" : `${state.timers_waiting} timings are`} waiting for when
+                  you next do {state.timers_waiting === 1 ? "that task" : "those tasks"}.
+                </p>
+                <button type="button" className="primary" onClick={() => void showLater([])}>
+                  Show {state.timers_waiting === 1 ? "it" : "them"}
+                </button>
+              </>
+            )}
           </article>
         )}
         <p className="status" role="status">
-          {status}
+          {card?.kind === "timer" && status === "Swipe or tap to answer" ? "" : status}
         </p>
       </main>
     </>

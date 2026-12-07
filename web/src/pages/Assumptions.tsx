@@ -104,6 +104,9 @@ export default function AssumptionsPage() {
           <Field label="Cards per person per day" hint="The target shown in the feed.">
             <Num label="Daily target" value={form.daily_target} onChange={(n) => setTop("daily_target", n)} />
           </Field>
+          <Field label="Working hours in a month" hint="One full-time person. The time people give is checked against it.">
+            <Num label="Working hours in a month" value={form.working_hours_per_month} onChange={(n) => setTop("working_hours_per_month", n)} />
+          </Field>
         </div>
       </section>
 

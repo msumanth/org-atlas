@@ -41,6 +41,16 @@ export default function CandidateDetail() {
     }
   };
 
+  const t = data.time;
+  const said = t.stated !== null ? `People said about ${t.stated}.` : "Nobody has given an estimate.";
+  const timePerRun =
+    t.source === "log"
+      ? `${t.minutes} minutes, measured from ${t.logged_runs} logged runs. ${said}`
+      : t.source === "timed"
+        ? `${t.minutes} minutes, from ${t.timed_samples} timings people took. ${said}`
+        : t.source === "stated"
+          ? `About ${t.minutes} minutes, by people's own estimate. Not measured.`
+          : "Unknown";
   const recommended = data.recommendation.option;
   const rework = percent(data.rework_rate_record);
   const howOften = data.frequency === "frequency unknown" ? "" : ` ${data.frequency}`;
@@ -82,6 +92,7 @@ export default function CandidateDetail() {
           <dl className="facts">
             <Fact label="Who" value={data.role ?? "Unknown"} />
             <Fact label="How often" value={data.frequency} />
+            <Fact label="Time per run" value={timePerRun} />
             <Fact label="Time today" value={data.hours_per_month !== null ? `${data.hours_per_month} hours a month` : "Unknown"} />
             <Fact label="Loaded rate used" value={data.hourly_rate !== null ? `${money(data.hourly_rate)} an hour` : "Unknown"} />
             <Fact label="Automation score" value={data.score !== null ? `${data.score} of 100` : "Needs answers"} />

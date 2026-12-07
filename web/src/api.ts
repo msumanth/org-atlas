@@ -1,6 +1,6 @@
 export type Card = {
   key: string;
-  kind: "yesno" | "select" | "pair" | "text";
+  kind: "yesno" | "select" | "pair" | "text" | "timer";
   why: string;
   none_label: string;
   max_length: number;
@@ -15,8 +15,22 @@ export type Card = {
 
 export type FeedState = {
   card: Card | null;
+  /** Timer cards put off for now: waiting for when the person next does those tasks. */
+  timers_waiting: number;
   progress: { answered_today: number; target: number };
   saved?: string;
+};
+
+/** How long one run takes and what that rests on: the log, timings from the feed, or what people said. */
+export type TimeEvidence = {
+  minutes: number | null;
+  source: "log" | "timed" | "stated" | null;
+  stated: number | null;
+  logged: number | null;
+  logged_runs: number;
+  timed: number | null;
+  timed_samples: number;
+  timed_people: number;
 };
 
 export type Risk = { severity: number; occurrence: number; detection: number; score: number; label: string };
@@ -44,6 +58,7 @@ export type TaskAnalysis = {
   frequency: string;
   runs_per_month: number | null;
   minutes_per_run: number | null;
+  time: TimeEvidence;
   hours_per_month: number | null;
   hourly_rate: number | null;
   score: number | null;
@@ -123,6 +138,31 @@ export type ValidationData = {
     has_log: boolean;
     done: boolean;
   };
+  time: {
+    tasks: {
+      task_id: string;
+      task: string;
+      source: "log" | "timed";
+      measured_minutes: number;
+      basis: string;
+      stated_minutes: number | null;
+      people_answered: number;
+      exact: number;
+      close: number;
+      off: number;
+    }[];
+    measured: number;
+    of: number;
+    off: number;
+    done: boolean;
+  };
+  workload: {
+    people: { person: string; role: string; logged_tasks: number; unanswered: number; stated_hours: number; share: number; over: boolean }[];
+    limit: number;
+    over: number;
+    done: boolean;
+  };
+  answers_vs_log_done: boolean;
   walkthroughs: { walker: string; case: string; stuck: string[]; stuck_names: string[]; notes: string; at: string }[];
   walkthrough_done: boolean;
   shadow_runs: {
@@ -250,6 +290,7 @@ export type Assumptions = {
   score_full_from: number;
   risk_full_below: number;
   daily_target: number;
+  working_hours_per_month: number;
 };
 export type AssumptionsData = {
   assumptions: Assumptions;
@@ -304,9 +345,14 @@ export const api = {
   notice: () => request<{ text: string; acknowledged: boolean }>("/api/notice"),
   ackNotice: () => request<{ ok: boolean }>("/api/notice/ack", json("POST")),
 
-  nextCard: () => request<FeedState>("/api/feed/next"),
-  answer: (cardKey: string, value: boolean | string | null, skip = false) =>
-    request<FeedState>("/api/feed/answer", json("POST", { card_key: cardKey, value, skip })),
+  nextCard: (later: string[] = [], timing: string | null = null) => {
+    const query = new URLSearchParams(later.map((key) => ["later", key]));
+    if (timing) query.set("timing", timing);
+    const text = query.toString();
+    return request<FeedState>(`/api/feed/next${text ? `?${text}` : ""}`);
+  },
+  answer: (cardKey: string, value: boolean | string | number | null, skip = false, later: string[] = []) =>
+    request<FeedState>("/api/feed/answer", json("POST", { card_key: cardKey, value, skip, later })),
 
   processMap: () => request<ProcessMapData>("/api/process-map"),
   candidates: () => request<CandidatesData>("/api/candidates"),

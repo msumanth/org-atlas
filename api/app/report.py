@@ -43,6 +43,17 @@ def _option_rows(options: dict) -> str:
     ])
 
 
+def _time_sentence(time: dict) -> str | None:
+    said = f"people said about {time['stated']:g}" if time["stated"] is not None else "nobody has given an estimate"
+    if time["source"] == "log":
+        return f"One run takes {time['minutes']:g} minutes, measured from {time['logged_runs']} logged runs; {said}."
+    if time["source"] == "timed":
+        return f"One run takes {time['minutes']:g} minutes, from {time['timed_samples']} timings people took; {said}."
+    if time["source"] == "stated":
+        return f"One run takes about {time['minutes']:g} minutes by people's own estimate. Nothing has measured it."
+    return None
+
+
 def task_report(task: dict, process: dict) -> str:
     option = task["recommendation"]["option"]
     title = task["options"][option]["label"] if option else "No recommendation yet"
@@ -50,6 +61,8 @@ def task_report(task: dict, process: dict) -> str:
         f"**{task['role'] or 'Someone'}** does this {task['frequency']} in {task['system'] or 'an unknown system'}.",
         f"It takes {task['hours_per_month']} hours a month." if task["hours_per_month"] is not None else "How long it takes is not known yet.",
     ]
+    if _time_sentence(task["time"]):
+        facts.append(_time_sentence(task["time"]))
     if task["rework_rate_record"]:
         facts.append(f"The system log shows rework in {round(task['rework_rate_record'] * 100)}% of cases.")
     if task["also_called"]:
@@ -117,6 +130,10 @@ def process_report(data: dict, checks: dict, process: dict) -> str:
     h, rec = checks["handoffs"], checks["reconciliation"]
     rate = "none answered yet" if h["disagreement_rate"] is None else f"{round(h['disagreement_rate'] * 100)}% disputed"
     match = "nobody asked yet" if rec["match_rate"] is None else f"{rec['matching']} of {rec['answers']} stated volumes match the log"
+    time, load = checks["time"], checks["workload"]
+    timing = (f"Time is measured for {time['measured']} of {time['of']} tasks"
+              + (f", and {time['off']} answers are well off it" if time["measured"] else "")
+              + f". {load['over']} of {len(load['people'])} people gave times that exceed a working month.")
     last = checks["walkthroughs"][0] if checks["walkthroughs"] else None
     walk = "not done" if not last else (f"followed by {last['walker']} on {last['at'][:10]}"
                                         + (f", stuck at: {', '.join(last['stuck_names'])}" if last["stuck"] else ", no step missed"))
@@ -125,7 +142,8 @@ def process_report(data: dict, checks: dict, process: dict) -> str:
     out += [
         "\n## Checks\n",
         f"1. **Handoffs:** {h['confirmed']} confirmed by both sides, {h['disputed']} disputed, {h['waiting']} waiting ({rate}).",
-        f"2. **Answers against the log:** {match}." if rec["has_log"] else "2. **Answers against the log:** no event log was imported.",
+        (f"2. **Answers against the log:** {match}. " if rec["has_log"]
+         else "2. **Answers against the log:** no event log was imported. ") + timing,
         f"3. **Walkthrough by an outsider:** {walk}.",
         f"4. **Shadow runs:** {len(checks['shadow_runs'])} recorded, {len(enough)} with at least {checks['min_shadow_cases']} cases.",
         f"5. **Finance sign-off:** {'signed off by ' + signoff['name'] + ' on ' + signoff['at'][:10] if signoff else 'waiting'}.",

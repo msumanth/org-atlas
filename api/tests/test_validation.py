@@ -48,16 +48,16 @@ def test_stated_volume_is_checked_against_each_persons_own_logged_volume(session
     assert card in keys(session, "arjun")
     assert not [k for k in keys(session, "priya") if k.startswith("volume_check|" + MATCH)]  # she is not in that log
     assert not [k for k in keys(session, "priya") if k == f"volume_check|{SEND}"]            # and no log covers this task
-    assert checks(session, MATCH)["Answers match the system log"]["status"] == "Nobody asked yet"
-    assert checks(session, SEND)["Answers match the system log"]["status"] == "Not in any log"
+    assert checks(session, MATCH)["Answers match the system log"]["status"] == "Nobody asked yet; time not measured"
+    assert checks(session, SEND)["Answers match the system log"]["status"] == "Not in any log; time not measured"
 
     answer(session, "arjun", card, str(validation.bracket_of(logged["arjun"])))   # says what the log says
     row = checks(session, MATCH)["Answers match the system log"]
-    assert row == {"name": "Answers match the system log", "status": "Stated volume matches the log for 1 of 1", "done": True}
+    assert row == {"name": "Answers match the system log", "status": "Stated volume matches the log for 1 of 1; time not measured", "done": True}
 
     answer(session, "chen", card, "0")  # "a few times a month", against dozens a week in the log
     row = checks(session, MATCH)["Answers match the system log"]
-    assert row["status"] == "Stated volume matches the log for 1 of 2" and row["done"] is False
+    assert row["status"] == "Stated volume matches the log for 1 of 2; time not measured" and row["done"] is False
     overall = validation.log_reconciliation(Graph(session))
     assert (overall["answers"], overall["matching"], overall["off"], overall["done"]) == (2, 1, 1, False)
     assert overall["match_rate"] == 0.5

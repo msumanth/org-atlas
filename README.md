@@ -2,7 +2,7 @@
 
 A system that maps how work actually gets done across an organization into a knowledge graph, then uses that graph to say what AI can automate, at what cost, and at what risk.
 
-**Version 0.6.0.** Built for a first pilot, not yet piloted. It runs end to end on invented sample data, and can import a real process from CSV exports. Every cost and risk figure rests on assumptions that start as placeholders (editable in the app), and nothing has been tried in a real organization.
+**Version 0.7.0.** Built for a first pilot, not yet piloted. It runs end to end on invented sample data, and can import a real process from CSV exports. Every cost and risk figure rests on assumptions that start as placeholders (editable in the app), and nothing has been tried in a real organization.
 
 ## How it works
 
@@ -52,7 +52,7 @@ It needs Docker Compose 2.24 or newer. This setup has been checked only as far a
 Then, signed in as the owner:
 
 - **Add the other administrators** on **Administrators**, so each has their own token and the **Change log** shows who did what.
-- **Import records**: an org chart and an event log or procedures list, mapping your column names to the fields it needs. A later, corrected export can be imported as an update, which keeps every answer.
+- **Import records**: an org chart and an event log or procedures list, mapping your column names to the fields it needs. A later, corrected export can be imported as an update, which keeps every answer. If the log also records when each step was started, map that column too: time per run is then measured from the log instead of asked.
 - **Write the notice** on **People and links** before sending any links, and have Finance review and sign off the **Assumptions**.
 - **Back up the database** on whatever schedule suits you: `docker compose -f docker-compose.yml -f docker-compose.https.yml exec -T db pg_dump -U orgatlas orgatlas | gzip > org-atlas-$(date +%F).sql.gz`
 

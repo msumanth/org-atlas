@@ -90,6 +90,19 @@ class Graph:
                   if self.nodes[m].props.get("origin") == "event_log" and self.nodes[m].props.get("runs_per_month") is not None]
         if len(logged) > 1:
             merged["runs_per_month"] = round(sum(logged), 1)  # two logged names for one task: add their volumes
+        # Timings belong to the work, whichever name they were recorded under.
+        samples: dict[str, list[float]] = {}
+        for member in members:
+            for person_id, minutes in (self.nodes[member].props.get("timed_samples") or {}).items():
+                samples.setdefault(person_id, []).extend(minutes)
+        if samples:
+            merged["timed_samples"] = samples
+        measured = [(self.nodes[m].props["logged_minutes"], self.nodes[m].props.get("logged_minutes_runs", 0))
+                    for m in members if self.nodes[m].props.get("logged_minutes") is not None]
+        if len(measured) > 1:
+            runs = sum(n for _, n in measured)
+            merged["logged_minutes"] = round(sum(minutes * n for minutes, n in measured) / runs, 1) if runs else measured[0][0]
+            merged["logged_minutes_runs"] = runs
         return merged
 
     # --- lookups ------------------------------------------------------------

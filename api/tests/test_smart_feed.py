@@ -217,6 +217,8 @@ def test_the_demo_answers_still_run_to_the_end(session):
 
     run(leave={"dan"})
     summary = analysis.candidates(Graph(session))["summary"]
-    assert summary["tasks_total"] == 9 and summary["tasks_worth_automating"] == 3
-    assert keys(session, "arjun") == []                       # everything asked of him is answered
+    # Two, not the three that stated times alone gave: the log times "Receive invoice" at under
+    # half of what people said, and at that it no longer pays back.
+    assert summary["tasks_total"] == 9 and summary["tasks_worth_automating"] == 2
+    assert [k.split("|")[0] for k in keys(session, "arjun")] == ["timed"]  # only a timing is left for him
     assert [k.split("|")[0] for k in keys(session, "olga")][0] == "confirm_handoff"  # the one left waiting

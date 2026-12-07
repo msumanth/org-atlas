@@ -104,7 +104,8 @@ export default function ValidationPage() {
         )}
       </Check>
 
-      <Check number={2} title="What people say matches the system log" done={r.done}>
+      <Check number={2} title="What people say matches the system log" done={data.answers_vs_log_done}>
+        <h3>Volume</h3>
         {r.has_log ? (
           <>
             <p>
@@ -143,13 +144,88 @@ export default function ValidationPage() {
                 </tbody>
               </table>
             </div>
-            <p className="muted small">
-              The log records when a step finished, not how long the work took, so the time people give cannot be
-              checked this way.
-            </p>
           </>
         ) : (
-          <p className="muted">No event log was imported, so there is nothing to check answers against.</p>
+          <p className="muted">No event log was imported, so there is no logged volume to check answers against.</p>
+        )}
+
+        <h3>Time</h3>
+        <p>
+          The time people give is held against measured time wherever a task has any: start and finish times in the
+          log, or timings people took with the timer in their feed. Measured for {data.time.measured} of {data.time.of}{" "}
+          tasks{data.time.measured ? `; ${data.time.off} answers are well off it` : ""}. Where time is measured, the hours
+          and payback figures use it in place of what people said.
+        </p>
+        {data.time.tasks.length > 0 && (
+          <div className="scroll-x">
+            <table className="wide">
+              <thead>
+                <tr>
+                  <th scope="col">Task</th>
+                  <th scope="col">Measured minutes</th>
+                  <th scope="col">From</th>
+                  <th scope="col">People said</th>
+                  <th scope="col">Match</th>
+                  <th scope="col">A bracket out</th>
+                  <th scope="col">Well off</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.time.tasks.map((t) => (
+                  <tr key={t.task_id}>
+                    <td>{t.task}</td>
+                    <td>{t.measured_minutes}</td>
+                    <td>{t.basis}</td>
+                    <td>{t.stated_minutes ?? <span className="muted">Nobody yet</span>}</td>
+                    <td>{t.exact}</td>
+                    <td>{t.close}</td>
+                    <td className={t.off ? "warn strong" : ""}>{t.off}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {data.time.measured < data.time.of && (
+          <p className="muted small">
+            The other {data.time.of - data.time.measured} tasks rest on what people said alone. Their time is unchecked
+            until the log carries start times for them or people time them in the feed.
+          </p>
+        )}
+
+        <h3>Workload</h3>
+        <p>
+          Each person's own time, at their own logged volume, against a working month of {data.workload.limit} hours.
+          Only logged tasks count, so a low share proves nothing. A share over 100% means the times given cannot all be
+          right. {data.workload.people.length === 0 ? "Nobody with logged work has given a time yet." : `${data.workload.over} of ${data.workload.people.length} people are over.`}
+        </p>
+        {data.workload.people.length > 0 && (
+          <div className="scroll-x">
+            <table className="wide">
+              <thead>
+                <tr>
+                  <th scope="col">Person</th>
+                  <th scope="col">Role</th>
+                  <th scope="col">Logged tasks answered</th>
+                  <th scope="col">Hours a month by their own times</th>
+                  <th scope="col">Share of a working month</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.workload.people.map((p) => (
+                  <tr key={p.person}>
+                    <td>{p.person}</td>
+                    <td>{p.role}</td>
+                    <td>
+                      {p.logged_tasks - p.unanswered} of {p.logged_tasks}
+                    </td>
+                    <td>{p.stated_hours}</td>
+                    <td className={p.over ? "warn strong" : ""}>{pct(p.share)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Check>
 

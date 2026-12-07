@@ -3,13 +3,13 @@ title: Version History
 tags:
   - org-atlas
   - log
-version: 0.6.0
+version: 0.7.0
 created: 2026-12-01
 ---
 
 # Version History
 
-**Current version: 0.6.0** (1 December 2026). Built for a first pilot, not yet piloted.
+**Current version: 0.7.0** (7 December 2026). Built for a first pilot, not yet piloted.
 
 ## How versions are numbered
 
@@ -21,6 +21,7 @@ created: 2026-12-01
 
 | Version | Phase | What it added | Tests | Notes |
 | --- | --- | --- | --- | --- |
+| 0.7.0 | Time checks | Time measured from the log, a workload check, a timer card in the feed | 76 | [[Time Checks]] |
 | 0.6.0 | Pilot hardening | Named administrators, change log, import update, undo a merge, one person's data, HTTPS setup | 63 | [[Pilot Hardening]] |
 | 0.5.0 | Validation and reports | The five checks made real, process guide, Markdown reports | 53 | [[Validation and Reports]] |
 | 0.4.0 | AI layer | Optional language model for wording, name matching and outlines | 45 | [[AI Layer]] |
@@ -29,7 +30,15 @@ created: 2026-12-01
 | 0.1.0 | First build | Graph, question feed, result views, on sample data, in Docker | 15 | [[First Build]] |
 | Before 0.1 | Design | Brief, deepened prompt, design notes, screen mockups | | [[Original Brief]], [[Deepened Prompt]], [[Screens]] |
 
-All versions are dated 1 December 2026; the design notes were started on 27 November.
+Versions 0.1.0 to 0.6.0 are dated 1 December 2026 and 0.7.0 is dated 7 December; the design notes were started on 27 November.
+
+### 0.7.0 Time checks
+
+- The event log import takes an optional start time; where a task has enough runs with both times, its time is measured, not asked.
+- A workload check: each person's stated time at their logged volume, against a working month.
+- A timer card in the feed: start and stop a clock while doing the task. It can be put off until the task next comes up.
+- Hours, payback and recommendations use measured time where there is any, and every figure says what it rests on.
+- Check 2 gained a time part and a workload part.
 
 ### 0.6.0 Pilot hardening
 
@@ -88,18 +97,18 @@ All versions are dated 1 December 2026; the design notes were started on 27 Nove
 - Design notes for the graph model, the question feed, seed data, scoring, cost, risk, and the definition of done.
 - Seven screen mockups: four feed cards and three result views.
 
-## Where 0.6.0 stands
+## Where 0.7.0 stands
 
-**Works, on invented sample data:** the whole loop from records to a 1-3-1 recommendation, the feed, sign-in, import, the checks, the reports, and the administration pages. 63 automated tests pass against PostgreSQL 16, and each phase's screens were driven in a real browser.
+**Works, on invented sample data:** the whole loop from records to a 1-3-1 recommendation, the feed, sign-in, import, the checks, the reports, and the administration pages. 76 automated tests pass against PostgreSQL 16, and each phase's screens were driven in a real browser.
 
 **Not yet run or verified:**
 
 - Nothing has been used in a real organization or on real records.
-- The Docker images were built and run at 0.1.0 and 0.2.0, on the project owner's machine. Versions 0.3.0 to 0.6.0 have not been rebuilt in Docker.
+- The Docker images were built and run at 0.1.0 and 0.2.0, on the project owner's machine. Versions 0.3.0 to 0.7.0 have not been rebuilt in Docker.
 - The HTTPS setup has been checked only as far as Compose combining the two files.
 - No real language model has been connected; the AI layer was tested with a stand-in.
 - The feed has not been opened on a real phone.
-- The minutes people give, which drive every hours and payback figure, are not checked against anything. See [[Validation and Reports]].
+- Time is measured only where the log has start times or people have timed the task. Everything else still rests on estimates. See [[Time Checks]].
 - Every cost and threshold starts as a placeholder until Finance signs off.
 
 **Open decisions** are in [[Open Questions]]. The ones that block a pilot are which organization, which process, and which records can be obtained.

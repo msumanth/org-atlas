@@ -16,7 +16,7 @@ A system that maps how work actually gets done across an organization (HR, Finan
 
 ## Where things stand
 
-Version **0.6.0**. What each version added, and what has and has not been run, is in [[Version History]].
+Version **0.7.0**. What each version added, and what has and has not been run, is in [[Version History]].
 
 - [x] Brief written: [[Original Brief]]
 - [x] Brief deepened into a build prompt: [[Deepened Prompt]]
@@ -27,6 +27,7 @@ Version **0.6.0**. What each version added, and what has and has not been run, i
 - [x] Optional language model for wording, name matching and outlines: [[AI Layer]]
 - [x] The five checks made real, a process guide, and downloadable reports: [[Validation and Reports]]
 - [x] Named administrators, a change log, updating an import, one person's data, HTTPS: [[Pilot Hardening]]
+- [x] The time people give checked against the log, a working month, and a timer in the feed: [[Time Checks]]
 - [ ] Pick the pilot process: [[Pilot Process]]
 - [ ] Lock the graph schema: [[Graph Model]]
 - [ ] Prototype the question feed: [[Question Feed]]
@@ -41,7 +42,7 @@ Version **0.6.0**. What each version added, and what has and has not been run, i
 | Analysis | [[Automation Scoring]], [[Cost Model]], [[Risk and Blast Radius]], [[1-3-1 Candidate Template]] |
 | Validation | [[Definition of Done]] |
 | Pilot | [[Pilot Process]] |
-| Build | [[First Build]], [[Pilot Readiness]], [[Smarter Feed]], [[AI Layer]], [[Validation and Reports]], [[Pilot Hardening]] |
+| Build | [[First Build]], [[Pilot Readiness]], [[Smarter Feed]], [[AI Layer]], [[Validation and Reports]], [[Pilot Hardening]], [[Time Checks]] |
 | Log | [[Decisions]], [[Open Questions]], [[Version History]] |
 
 ## How the pieces fit

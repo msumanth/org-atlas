@@ -53,6 +53,11 @@ def forget_person(session: Session, person: Person) -> dict:
             else:
                 props.pop("duration_answers"), props.pop("minutes_per_run", None)
 
+        if pid in props.get("timed_samples", {}):
+            props["timed_samples"] = {k: v for k, v in props["timed_samples"].items() if k != pid}
+            if not props["timed_samples"]:
+                props.pop("timed_samples")
+
         failures = {k: v for k, v in props.get("exception_answers", {}).items() if k != pid}
         if "exception_answers" in props:
             if failures:

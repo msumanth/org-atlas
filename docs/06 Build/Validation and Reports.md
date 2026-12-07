@@ -33,6 +33,9 @@ The import now keeps each person's own logged volume for each task. A new card a
 
 It also shows the log's rework rate beside the share of people who recall a failure, without judging them.
 
+> [!note] Updated
+> [[Time Checks]] added three ways to check time. What follows describes this phase as it was built.
+
 > [!warning] Time cannot be checked this way
 > An event log records when a step finished, not how long the work took. So the minutes people give, which drive every hours and payback figure, are not reconciled against anything. The volume check says how far answers can be trusted in general; it does not verify the time answers.
 

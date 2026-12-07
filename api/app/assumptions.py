@@ -24,6 +24,7 @@ DEFAULTS = {
     "score_full_from": 80,     # from this score, full automation is considered
     "risk_full_below": 150,    # full automation only under this risk score
     "daily_target": 20,        # cards a person is nudged towards per day
+    "working_hours_per_month": 160,  # one full-time person; what stated time is checked against
 }
 
 # --- Fixed for now -----------------------------------------------------------
@@ -40,6 +41,10 @@ RUBRIC_GOOD = {
     "error_tolerant": True,
 }
 MIN_RUBRIC_ANSWERS = 3
+
+# How much measured time it takes before it replaces what people said.
+MIN_LOGGED_RUNS = 5     # logged runs with both a start and a finish
+MIN_TIMED_SAMPLES = 3   # timings taken with the feed's timer, across everyone
 
 # Risk (FMEA: severity x occurrence x detection, each 1 to 10)
 RISK_LOW_BELOW = 60
@@ -95,6 +100,8 @@ def validate(payload: dict) -> dict:
     out["score_full_from"] = number(payload.get("score_full_from"), "Full-automation score", 0, 100)
     out["risk_full_below"] = number(payload.get("risk_full_below"), "Full-automation risk limit", 1, 1000)
     out["daily_target"] = number(payload.get("daily_target"), "Daily target", 1, 200)
+    out["working_hours_per_month"] = number(payload.get("working_hours_per_month", DEFAULTS["working_hours_per_month"]),
+                                            "Working hours in a month", 1, 744)
     if not problems and out["score_leave_below"] > out["score_full_from"]:
         problems.append("The leave-as-is score cannot be above the full-automation score.")
     if problems:

@@ -2,6 +2,14 @@
 
 Versions are 0.x until Org Atlas has been through a real pilot; 1.0.0 is reserved for that. Each version is a git tag. Fuller notes for each are in `docs/05 Log/Version History.md` and `docs/06 Build/`.
 
+## 0.7.0 (2026-12-07) Time checks
+
+- Event log import takes an optional start time; time per run is measured from it
+- Workload check: stated time at logged volume against a working month
+- Timer card in the feed, which can be put off until the task next comes up
+- Analysis uses measured time where there is any, and says what each figure rests on
+- Check 2 extended with time and workload
+
 ## 0.6.0 (2026-12-01) Pilot hardening
 
 - Owner and named administrators, each with their own token

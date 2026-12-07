@@ -4,6 +4,7 @@ Everything is computed from the graph on request. The constants live in
 assumptions.py and are placeholders, not agreed figures.
 """
 import math
+from statistics import median
 
 from . import assumptions as A
 from .graph import Graph
@@ -22,8 +23,38 @@ def frequency_label(runs: float | None) -> str:
     return "rarely"
 
 
+def time_evidence(props: dict) -> dict:
+    """How long one run takes, from the best evidence there is, and what that evidence is.
+
+    In order of trust: the system log's own start and finish times; timings people took with the
+    feed's timer; what people said when asked. The first with enough behind it is the one used.
+    """
+    stated = props.get("minutes_per_run")
+    logged_runs = props.get("logged_minutes_runs") or 0
+    logged = props.get("logged_minutes") if logged_runs >= A.MIN_LOGGED_RUNS else None
+    by_person = props.get("timed_samples") or {}
+    samples = [m for minutes in by_person.values() for m in minutes]
+    timed = round(median(samples), 1) if len(samples) >= A.MIN_TIMED_SAMPLES else None
+    if logged is not None:
+        minutes, source = logged, "log"
+    elif timed is not None:
+        minutes, source = timed, "timed"
+    else:
+        minutes, source = stated, ("stated" if stated is not None else None)
+    return {
+        "minutes": minutes,
+        "source": source,
+        "stated": stated,
+        "logged": logged,
+        "logged_runs": logged_runs,
+        "timed": timed,
+        "timed_samples": len(samples),
+        "timed_people": len([p for p, minutes in by_person.items() if minutes]),
+    }
+
+
 def hours_per_month(props: dict) -> float | None:
-    runs, minutes = props.get("runs_per_month"), props.get("minutes_per_run")
+    runs, minutes = props.get("runs_per_month"), time_evidence(props)["minutes"]
     if runs is None or minutes is None:
         return None
     return round(runs * minutes / 60, 1)
@@ -41,7 +72,7 @@ def missing_inputs(props: dict) -> list[str]:
     missing = []
     if props.get("runs_per_month") is None:
         missing.append("how often it happens")
-    if props.get("minutes_per_run") is None:
+    if time_evidence(props)["minutes"] is None:
         missing.append("how long it takes")
     answered = sum(1 for k in A.RUBRIC_GOOD if props.get(k) is not None)
     if answered < A.MIN_RUBRIC_ANSWERS:
@@ -179,6 +210,7 @@ def analyse_task(g: Graph, task: Node, a: dict | None = None, shadows: dict | No
     role = g.role_of_task(task.id)
     rate = role.props.get("hourly_rate") if role else None
     hours = hours_per_month(props)
+    time = time_evidence(props)
     score = automation_score(props)
     options = {key: option_numbers(g, task, key, hours, rate, a, shadow) for key in A.OPTION_LABELS}
     rec = recommend(props, score, hours, options, a)
@@ -192,7 +224,8 @@ def analyse_task(g: Graph, task: Node, a: dict | None = None, shadows: dict | No
         "system": props.get("system"),
         "frequency": frequency_label(props.get("runs_per_month")),
         "runs_per_month": props.get("runs_per_month"),
-        "minutes_per_run": props.get("minutes_per_run"),
+        "minutes_per_run": time["minutes"],  # the figure the hours rest on; `time` says where it came from
+        "time": time,
         "hours_per_month": hours,
         "hourly_rate": rate,
         "score": score,
@@ -288,7 +321,7 @@ def guide(g: Graph) -> list[dict]:
             "roles": [r.name for r in g.roles_of_task(t.id)],
             "system": props.get("system"),
             "frequency": frequency_label(props.get("runs_per_month")),
-            "minutes_per_run": props.get("minutes_per_run"),
+            "minutes_per_run": time_evidence(props)["minutes"],
             "comes_from": [{"task": g.nodes[h.src].name, "status": h.status} for h in g.handoffs_in(t.id) if h.status != "disputed"],
             "goes_to": [{"task": g.nodes[h.dst].name, "status": h.status} for h in g.handoffs_out(t.id) if h.status != "disputed"],
             "ends_here": bool(props.get("terminal")),

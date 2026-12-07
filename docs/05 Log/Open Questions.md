@@ -68,7 +68,7 @@ See [[AI Layer#Simplified or missing]].
 
 See [[Validation and Reports#Simplified or missing]].
 
-- [ ] How can the time people give be verified, since the log cannot do it? Sampling with a stopwatch, system timestamps for start and end, or something else?
+- [x] How can the time people give be verified? Start and finish times in the log where it has them, a timer in the feed where it does not, and a workload check on everyone. See [[Time Checks]].
 - [ ] Should a recommendation be held back until its checks hold?
 - [ ] Is 30 cases the right minimum for a shadow run, and should it depend on how often the task happens?
 
@@ -81,6 +81,15 @@ See [[Pilot Hardening#Simplified or missing]].
 - [ ] After an update, who decides what happens to a person or task that has left the records?
 - [ ] Who runs backups, how often, and how long are they kept, given that a deleted person's answers remain in older backups?
 - [ ] Where will it be hosted, and under what name?
+
+## Raised by time checks
+
+See [[Time Checks#Simplified or missing]].
+
+- [ ] Do the pilot's systems record when a step was started, or only when it finished?
+- [ ] Should a recommendation be held back for a task whose time is not measured?
+- [ ] Are 5 logged runs and 3 timings enough before measured time replaces what people said?
+- [ ] Will people time their own work if asked, and what are they told about why?
 
 ## People and data
 

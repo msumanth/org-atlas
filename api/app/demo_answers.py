@@ -39,6 +39,11 @@ RUBRIC = {
     "Answer mismatch query": (False, False, True, False, True),
     "Reconcile bank statement": (True, True, False, False, True),
 }
+# Timings taken with the feed's timer, in minutes. One set agrees with what the person said, one does not.
+TIMED = {
+    ("priya", "Raise purchase order"): [8.5, 11.0, 9.2],
+    ("sam", "Release payment"): [14.0, 17.5, 16.0],
+}
 RUBRIC_ORDER = ["structured_inputs", "explicit_rules", "needs_judgment", "sign_off_required", "error_tolerant"]
 STOP = object()
 
@@ -56,6 +61,9 @@ def choose(person: Person, card: cards.Card, names: dict[str, str]):
         return "Answer mismatch query" not in card.question  # and one disputed
     if rule == "duration":
         return MINUTES[task]
+    if rule == "timed":
+        samples = TIMED.get((person.id, task), [])
+        return samples[int(rest[1])] if int(rest[1]) < len(samples) else STOP
     if rule == "frequency":
         return "4"
     if rule == "exception":
@@ -86,8 +94,12 @@ def run(leave: set[str] = frozenset()) -> None:
                 if person.id in leave:
                     continue
                 answered = 0
-                while (card := cards.next_card(session, person)) is not None:
+                later: set[str] = set()  # timer cards nobody in the sample timed: left for later, as a person would
+                while (card := cards.next_card(session, person, later)[0]) is not None:
                     value = choose(person, card, names)
+                    if value is STOP and card.kind == "timer":
+                        later.add(card.key)
+                        continue
                     if value is STOP:
                         break
                     cards.apply_answer(session, person, card.key, value)

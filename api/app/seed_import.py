@@ -4,12 +4,13 @@ Four kinds of record, each a list of rows with these fields:
 
     org_chart     person_id, name, role, department
     loaded_cost   role, hourly_rate
-    event_log     case_id, activity, user, system, timestamp
+    event_log     case_id, activity, user, system, timestamp, started_at (optional)
     sop_tasks     task, role, system, frequency
 
 From the event log it derives tasks, who performs them, which system they
 run in, how often they run, how often a case repeats a step (rework), and
-which task follows which. Tasks done outside any logged system come from
+which task follows which. Where the log also says when a step was started,
+it derives how long the step takes. Tasks done outside any logged system come from
 the procedures list, with no handoffs: the feed has to ask for those.
 
 Loading replaces the whole graph and every answer. Nothing is deleted until
@@ -24,6 +25,7 @@ import re
 from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
+from statistics import median
 
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
@@ -44,6 +46,9 @@ NO_SYSTEM = "No system recorded"
 UNASSIGNED = "Unassigned"
 # A step B counts as following step A when it does so in at least this share of cases.
 HANDOFF_MIN_SHARE = 0.2
+# Start to finish longer than this is not one sitting (left open overnight, say), so it says
+# nothing about how long the work takes and is left out.
+MAX_SITTING_MINUTES = 12 * 60
 
 
 class ImportProblem(Exception):
@@ -143,10 +148,20 @@ def build_graph(session: Session, rows: dict[str, list[dict]], process_name: str
     stamps = []
     by_person: dict[str, Counter] = defaultdict(Counter)
     unknown_users: Counter = Counter()
+    took: dict[str, list[float]] = defaultdict(list)  # minutes from start to finish, per activity
+    backwards = too_long = 0
     for row in events:
         ts = row["timestamp"]
         stamps.append(ts)
         activity = row["activity"]
+        if row.get("started_at"):
+            minutes = (ts - row["started_at"]).total_seconds() / 60
+            if minutes < 0:
+                backwards += 1
+            elif minutes > MAX_SITTING_MINUTES:
+                too_long += 1
+            elif minutes > 0:  # the same stamp twice means the system did not really record a start
+                took[activity].append(minutes)
         by_case[row["case_id"]].append((ts, activity))
         count[activity] += 1
         systems_seen[activity][row["system"]] += 1
@@ -159,6 +174,12 @@ def build_graph(session: Session, rows: dict[str, list[dict]], process_name: str
         sample_users = ", ".join(sorted(unknown_users)[:5])
         warnings.append(f"Log events by people not in the org chart: {sum(unknown_users.values())} events, "
                         f"{len(unknown_users)} user ids (for example {sample_users}).")
+
+    if backwards:
+        warnings.append(f"Event log: {backwards} rows start after they finish. Their times were left out.")
+    if too_long:
+        warnings.append(f"Event log: {too_long} rows took over {MAX_SITTING_MINUTES // 60} hours from start to finish, "
+                        "which is not one sitting. Their times were left out.")
 
     months = max(1, round((max(stamps) - min(stamps)).days / 30.4)) if stamps else 1
     cases_with: Counter = Counter()
@@ -190,6 +211,10 @@ def build_graph(session: Session, rows: dict[str, list[dict]], process_name: str
             # Each person's own logged volume, to check their stated volume against (validation.py).
             runs_by_person={pid: round(c / months, 1) for pid, c in by_person[activity].items()},
         )
+        if took[activity]:
+            # The middle value, so a few runs left open over lunch do not drag it up.
+            task.props = {**task.props, "logged_minutes": round(median(took[activity]), 1),
+                          "logged_minutes_runs": len(took[activity])}
         if role:
             edge("performs", role, task)
         else:
@@ -247,6 +272,7 @@ def build_graph(session: Session, rows: dict[str, list[dict]], process_name: str
         "systems": sum(1 for n in nodes.values() if n.type == "system"),
         "people": len(people),
         "handoffs_from_records": sum(1 for e in edges.values() if e.type == "hands_off_to"),
+        "tasks_with_logged_time": sum(1 for n in nodes.values() if n.props.get("logged_minutes") is not None),
     }
     return summary, warnings
 

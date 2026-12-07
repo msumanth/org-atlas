@@ -2,7 +2,7 @@ import json
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile, Query
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -110,8 +110,9 @@ def acknowledge(person: Person = Depends(auth.require_person), session: Session 
 
 class AnswerIn(BaseModel):
     card_key: str
-    value: bool | str | None = None
+    value: bool | float | str | None = None  # a number only for a timer card: minutes
     skip: bool = False
+    later: list[str] = []  # timer cards put off for now, so the next card is not one of them
 
 
 def _reader(person: Person = Depends(auth.require_person), session: Session = Depends(get_session)) -> Person:
@@ -120,21 +121,23 @@ def _reader(person: Person = Depends(auth.require_person), session: Session = De
     return person
 
 
-def _feed_state(session: Session, person: Person) -> dict:
+def _feed_state(session: Session, person: Person, later: list[str] = (), timing: str | None = None) -> dict:
     start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     today = session.scalar(
         select(func.count()).select_from(Answer).where(Answer.person_id == person.id, Answer.created_at >= start)
     )
-    card = cards.next_card(session, person)
+    card, waiting = cards.next_card(session, person, set(later), timing)
     return {
         "card": card.public() if card else None,
+        "timers_waiting": waiting,
         "progress": {"answered_today": today, "target": int(assumptions.load(session)["daily_target"])},
     }
 
 
 @app.get("/api/feed/next")
-def feed_next(person: Person = Depends(_reader), session: Session = Depends(get_session)) -> dict:
-    return _feed_state(session, person)
+def feed_next(later: list[str] = Query(default=[]), timing: str | None = None,
+              person: Person = Depends(_reader), session: Session = Depends(get_session)) -> dict:
+    return _feed_state(session, person, later, timing)
 
 
 @app.post("/api/feed/answer")
@@ -145,7 +148,7 @@ def feed_answer(body: AnswerIn, person: Person = Depends(_reader), session: Sess
         raise HTTPException(409, "That card is no longer available")
     except ValueError as err:
         raise HTTPException(422, str(err))
-    return {"saved": saved, **_feed_state(session, person)}
+    return {"saved": saved, **_feed_state(session, person, body.later)}
 
 
 # --- results (administrators only) -------------------------------------------------

@@ -10,6 +10,15 @@ created: 2026-12-01
 
 Newest first. Each entry: what was decided, and why.
 
+## 2026-12-07
+
+- **Seventh phase: time checks.** Start times from the log, a workload check, and a timer card. See [[Time Checks]].
+- **Measured time replaces what people said**, in the order log, then timer, then estimate. Every figure says which it rests on.
+- **Measured time is the middle value, not the average**, so a few long outliers do not move it.
+- **The timer card is the one card that can be put off**, because it can only be answered while doing the task.
+- **A timing is asked for only after an estimate**, so there is always something to compare it with.
+- **Check 2 now fails on a contradiction in time or workload**, but not on time simply being unmeasured. The page shows how much is unmeasured.
+
 ## 2026-12-01
 
 - **Versions are 0.x until a pilot has been run**, one step per build phase; 1.0.0 is reserved for a version that has passed the five checks in a real pilot. Today's build is 0.6.0. See [[Version History]].

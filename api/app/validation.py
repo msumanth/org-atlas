@@ -1,9 +1,13 @@
 """The five definition-of-done checks, with what the system can and cannot know about each.
 
 1. Handoff agreement   computed from answers
-2. Answers vs the log  computed: each person's stated volume against their own logged volume,
-                       and logged rework against what people recall. The log cannot show how
-                       long work takes, so time answers are not reconciled.
+2. Answers vs the log  computed, in three parts:
+                       volume    each person's stated volume against their own logged volume
+                       time      the time people gave against measured time, wherever a task has
+                                 any: start and finish times in the log, or timings from the feed
+                       workload  whether the time each person gave, at their logged volume, fits
+                                 in a working month
+                       A task with no measured time is not checked on time, and the page says so.
 3. Walkthrough         recorded by an administrator after someone outside the team has tried to
                        follow one real case using only the process guide
 4. Shadow run          recorded by an administrator: cases run beside the human, and how many differed
@@ -13,6 +17,8 @@ from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
+from . import assumptions
+from .analysis import time_evidence
 from .graph import Graph
 from .settings import get_setting, set_setting
 
@@ -26,6 +32,9 @@ VOLUME_BRACKETS = [
     ("3", "Many times a day", 25, float("inf")),
 ]
 WEEKS_PER_MONTH = 4.33
+# Stated time is a bracket too: under 5 minutes, 5 to 15, 15 to 60, over an hour.
+TIME_EDGES = (5, 15, 60)
+TIME_SOURCES = {"log": "start and finish times in the log", "timed": "timings taken in the feed"}
 
 
 def bracket_of(runs_per_month: float) -> int:
@@ -34,6 +43,10 @@ def bracket_of(runs_per_month: float) -> int:
         if low <= weekly < high or index == len(VOLUME_BRACKETS) - 1:
             return index
     return 0
+
+
+def time_bracket(minutes: float) -> int:
+    return sum(1 for edge in TIME_EDGES if minutes >= edge)
 
 
 def _now() -> str:
@@ -107,6 +120,82 @@ def log_reconciliation(g: Graph) -> dict:
     }
 
 
+def time_reconciliation(g: Graph) -> dict:
+    """Every task with measured time: the time each person gave against what was measured."""
+    rows = []
+    tasks = g.tasks()
+    for task in tasks:
+        props = g.props(task.id)
+        evidence = time_evidence(props)
+        if evidence["source"] not in TIME_SOURCES:
+            continue
+        exact = close = off = 0
+        for stated in (props.get("duration_answers") or {}).values():
+            gap = abs(time_bracket(stated) - time_bracket(evidence["minutes"]))
+            exact += gap == 0
+            close += gap == 1
+            off += gap > 1
+        rows.append({
+            "task_id": task.id,
+            "task": task.name,
+            "source": evidence["source"],
+            "measured_minutes": evidence["minutes"],
+            "basis": (f"{evidence['logged_runs']} logged runs" if evidence["source"] == "log"
+                      else f"{evidence['timed_samples']} timings from {evidence['timed_people']} "
+                           f"{'person' if evidence['timed_people'] == 1 else 'people'}"),
+            "stated_minutes": evidence["stated"],
+            "people_answered": exact + close + off,
+            "exact": exact,
+            "close": close,
+            "off": off,
+        })
+    return {
+        "tasks": rows,
+        "measured": len(rows),
+        "of": len(tasks),
+        "off": sum(r["off"] for r in rows),
+        "done": all(r["off"] == 0 for r in rows),  # nothing measured contradicts what people said
+    }
+
+
+def workload(g: Graph, a: dict) -> dict:
+    """The time each person gave, at their own logged volume, against a working month.
+
+    Only logged tasks count, so a low share proves nothing: the rest of the job is not in the
+    log. A share over 100% does prove something: the times given cannot all be right.
+    """
+    limit = a["working_hours_per_month"]
+    people: dict[str, dict] = {}
+    for task in g.tasks():
+        props = g.props(task.id)
+        given = props.get("duration_answers") or {}
+        for person_id, runs in (props.get("runs_by_person") or {}).items():
+            row = people.setdefault(person_id, {"tasks": 0, "unanswered": 0, "hours": 0.0})
+            row["tasks"] += 1
+            if person_id in given:
+                row["hours"] += runs * given[person_id] / 60
+            else:
+                row["unanswered"] += 1
+    rows = []
+    for person_id, row in people.items():
+        person = g.people.get(person_id)
+        if person is None or row["tasks"] == row["unanswered"]:
+            continue
+        hours = round(row["hours"], 1)
+        rows.append({
+            "person": person.name,
+            "role": g.nodes[person.role_id].name,
+            "logged_tasks": row["tasks"],
+            "unanswered": row["unanswered"],
+            "stated_hours": hours,
+            "share": round(hours / limit, 3),
+            "over": hours > limit,
+        })
+    rows.sort(key=lambda r: -r["share"])
+    return {"people": rows, "limit": limit, "over": sum(1 for r in rows if r["over"]),
+            "done": not any(r["over"] for r in rows)}
+
+
 # --- 3. walkthrough ------------------------------------------------------------------
 
 def walkthroughs(session: Session) -> list[dict]:
@@ -169,6 +258,15 @@ def task_checks(g: Graph, task_id: str, signoff: dict | None, walks: list[dict],
         ok = rec["exact"] + rec["close"]
         reconcile = f"Stated volume matches the log for {ok} of {rec['people_answered']}"
         reconciled = rec["off"] == 0
+    timed = next((r for r in time_reconciliation(g)["tasks"] if r["task_id"] == g.canon(task_id)), None)
+    if timed is None:
+        reconcile += "; time not measured"
+    elif timed["people_answered"]:
+        reconcile += (f"; stated time matches the measured {timed['measured_minutes']:g} minutes for "
+                      f"{timed['exact'] + timed['close']} of {timed['people_answered']}")
+        reconciled = reconciled and timed["off"] == 0
+    else:
+        reconcile += f"; time measured at {timed['measured_minutes']:g} minutes, nobody has given theirs"
 
     last = walks[-1] if walks else None
     if last is None:
@@ -200,11 +298,17 @@ def task_checks(g: Graph, task_id: str, signoff: dict | None, walks: list[dict],
 
 def overview(session: Session, g: Graph) -> dict:
     walks, shadows = walkthroughs(session), shadow_runs(session)
+    volume, time = log_reconciliation(g), time_reconciliation(g)
+    load = workload(g, assumptions.load(session))
     names = {t.id: t.name for t in g.tasks()}
     last = walks[-1] if walks else None
     return {
         "handoffs": handoff_agreement(g),
-        "reconciliation": log_reconciliation(g),
+        "reconciliation": volume,
+        "time": time,
+        "workload": load,
+        # Check 2 as a whole: volume matches, and nothing measured or counted contradicts the times given.
+        "answers_vs_log_done": volume["done"] and time["done"] and load["done"],
         "walkthroughs": [{**w, "stuck_names": [names.get(t, t) for t in w["stuck"]]} for w in reversed(walks)],
         "walkthrough_done": bool(last) and not last["stuck"],
         "shadow_runs": [{"task_id": t, "task": names.get(t, t), **s, "enough": s["cases"] >= MIN_SHADOW_CASES}

@@ -4,7 +4,7 @@ import { useSession } from "../session";
 
 const KINDS: { kind: ImportKind; title: string; help: string; required: boolean }[] = [
   { kind: "org_chart", title: "Org chart", help: "One row per person: who they are, their role and department.", required: true },
-  { kind: "event_log", title: "Event log", help: "One row per step someone did in a system, with a case id and a time. Tasks, volumes and the order of work come from this.", required: false },
+  { kind: "event_log", title: "Event log", help: "One row per step someone did in a system, with a case id and a time. Tasks, volumes and the order of work come from this. If it also has a start time for each step, how long the step takes is measured from it.", required: false },
   { kind: "sop_tasks", title: "Procedures list", help: "Tasks no system logs, and the role that does each.", required: false },
   { kind: "loaded_cost", title: "Loaded cost", help: "Cost per hour for each role. Can also be typed in on the Assumptions page.", required: false },
 ];
@@ -19,7 +19,8 @@ const ALSO_CALLED: Record<string, string[]> = {
   case_id: ["case id", "case", "ticket", "order id", "request id"],
   activity: ["activity", "step", "event", "action", "task"],
   user: ["user", "who", "performed by", "actor", "resource", "employee id"],
-  timestamp: ["timestamp", "time", "when", "date", "datetime", "completed at"],
+  timestamp: ["timestamp", "time", "when", "date", "datetime", "completed at", "end time", "finished at", "end"],
+  started_at: ["started at", "start time", "start", "started", "opened at", "begin", "start timestamp"],
   system: ["system", "app", "application", "tool", "source"],
   task: ["task", "activity", "procedure", "step"],
   frequency: ["frequency", "how often"],
@@ -242,6 +243,12 @@ export default function ImportPage() {
             {result.summary.people} people, {result.summary.roles} roles, {result.summary.tasks} tasks,{" "}
             {result.summary.systems} systems, and {result.summary.handoffs_from_records} handoffs found in the log.
           </p>
+          {result.summary.tasks_with_logged_time > 0 && (
+            <p>
+              The log has start and finish times for {result.summary.tasks_with_logged_time} tasks, so their time is
+              measured rather than asked.
+            </p>
+          )}
           {result.summary.answers_kept !== undefined && (
             <p>
               Updated in place: {result.summary.new_tasks} new tasks, {result.summary.new_people} new people, and all{" "}

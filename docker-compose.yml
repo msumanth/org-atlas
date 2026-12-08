@@ -1,6 +1,9 @@
 # Org Atlas, all in containers:  docker compose up --build
 #
 #   web   http://localhost:5173   the app (nginx; forwards /api to the API)
+#
+# Ports already taken by another project? Set any of ORG_ATLAS_WEB_PORT, ORG_ATLAS_API_PORT
+# or ORG_ATLAS_DB_PORT, e.g. ORG_ATLAS_WEB_PORT=5180 docker compose up --build -d
 #                                 administrators sign in at /admin with ORG_ATLAS_ADMIN_TOKEN (default: local-admin)
 #   api   http://localhost:8000   FastAPI (interactive docs at /docs)
 #   db    localhost:5433          PostgreSQL 16, user / password / database: orgatlas
@@ -17,7 +20,7 @@ services:
       POSTGRES_PASSWORD: orgatlas
       POSTGRES_DB: orgatlas
     ports:
-      - "5433:5432"
+      - "${ORG_ATLAS_DB_PORT:-5433}:5432"
     volumes:
       - orgatlas-db:/var/lib/postgresql/data
     healthcheck:
@@ -47,14 +50,14 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "8000:8000"
+      - "${ORG_ATLAS_API_PORT:-8000}:8000"
 
   web:
     build: ./web
     depends_on:
       - api
     ports:
-      - "5173:80"
+      - "${ORG_ATLAS_WEB_PORT:-5173}:80"
 
 volumes:
   orgatlas-db:

@@ -21,7 +21,7 @@ docker compose up --build
 
 That starts three containers: PostgreSQL, the API, and the web app. Then:
 
-1. Open http://localhost:5173/admin and sign in with the administrator token. Locally it is `local-admin`.
+1. Open http://localhost:5173/admin and sign in with the administrator token. Locally it is `local-admin`. If port 5173 (or 8000, or 5433) is taken by another project, choose another before starting, for example `ORG_ATLAS_WEB_PORT=5180 docker compose up --build -d`, and open that port instead. `ORG_ATLAS_API_PORT` and `ORG_ATLAS_DB_PORT` work the same way.
 2. Look at **Process map** and **Automation candidates**.
 3. On **People and links**, create a link for Daniel and open it in a private window to answer the feed as him.
 

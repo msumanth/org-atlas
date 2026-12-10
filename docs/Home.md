@@ -38,7 +38,7 @@ Version **0.7.0**. What each version added, and what has and has not been run, i
 | Area | Notes |
 | --- | --- |
 | Brief | [[Original Brief]], [[Deepened Prompt]] |
-| Design | [[Graph Model]], [[Question Feed]], [[Seed Data]], [[Screens]] |
+| Design | [[Graph Model]], [[Question Feed]], [[Seed Data]], [[Screens]], [[Agent Harness]] |
 | Analysis | [[Automation Scoring]], [[Cost Model]], [[Risk and Blast Radius]], [[1-3-1 Candidate Template]] |
 | Validation | [[Definition of Done]] |
 | Pilot | [[Pilot Process]] |

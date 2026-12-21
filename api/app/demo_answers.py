@@ -76,6 +76,15 @@ SIGNS_OFF = {"Approve purchase order": "Procurement manager", "Approve payment r
              "Release payment": "Finance manager"}
 LIMITS = {("maria", "Approve purchase order"): 10000}
 ABOVE = {("maria", "Approve purchase order"): "Finance manager"}
+# The role that answers for each task today. Buyers and AP specialists name their manager, who
+# agrees. The treasury analyst names the finance manager, who never gets to those cards.
+ANSWERS_FOR = {
+    "Raise purchase order": "Procurement manager", "Send approved PO list": "Procurement manager",
+    "Answer mismatch query": "Procurement manager", "Approve purchase order": "Procurement manager",
+    "Receive invoice": "Finance manager", "Match invoice to PO": "Finance manager",
+    "Approve payment run": "Finance manager", "Release payment": "Finance manager",
+    "Reconcile bank statement": "Finance manager",
+}
 RUBRIC_ORDER = ["structured_inputs", "explicit_rules", "needs_judgment", "sign_off_required", "error_tolerant"]
 STOP = object()
 
@@ -133,6 +142,10 @@ def choose(person: Person, card: cards.Card, names: dict[str, str]):
     if rule == "signoff_above":
         return slug("role", ABOVE[(person.id, task)])
     if rule == "waits":
+        return True
+    if rule == "answers_for":
+        return slug("role", ANSWERS_FOR[task])
+    if rule == "answers_for_confirm":
         return True
     return STOP
 

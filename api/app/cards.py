@@ -89,6 +89,8 @@ BASE = {
     "signoff_amount": 30,
     "signoff_above": 30,
     "waits": 30,
+    "answers_for_confirm": 180,
+    "answers_for": 30,
     "volume_check": 20,       # a cross-check against the log, once the inputs are in
     "pairwise": 10,
     "timed": 5,               # last: it can only be answered while doing the task
@@ -523,6 +525,37 @@ def build_cards(g: Graph, person: Person, answers: dict[str, dict],
                 records=f"gates: sign-off on {t.name} and {nxt.name}",
             ), nxt, votes, ready=True)
 
+    # --- who answers for each task, as things are today -----------------------------------
+    for t in my_tasks:
+        if _disowned(g, role, person, answers, t):
+            continue
+        named = [e for e in g.edges_of("accountable_for") if e.dst in g.members(t.id)]
+        if not any(e.status in ("one_side", "confirmed") for e in named):
+            add(Card(
+                key=f"answers_for|{t.id}",
+                kind="select",
+                chip=g.props(t.id).get("department", ""),
+                tag="Who answers for it",
+                source="Someone has to answer for the work, whoever or whatever does it.",
+                question=f"Who answers for “{t.name}” if it goes wrong?",
+                hint="Pick the role that answers for it today, not the person.",
+                records=f"accountable for: a role and {t.name}",
+                options=signoff.role_options(g, role, t.id),
+            ), t, ready=True)
+    for e in g.edges_of("accountable_for"):
+        if e.src == role.id and e.status == "one_side" and person.id not in e.props.get("answers", {}):
+            t = g.nodes[g.canon(e.dst)]
+            add(Card(
+                key=f"answers_for_confirm|{e.dst}|{role.id}",
+                kind="yesno",
+                chip=role.props.get("department", ""),
+                tag="Confirm who answers for it",
+                source=f"Someone who does “{t.name}” named your role.",
+                question=f"Your role, {role.name}, answers for “{t.name}” if it goes wrong. Is that right?",
+                hint="Yes if that is how it is today. No if another role answers for it.",
+                records=f"accountable for: {role.name} and {t.name}",
+            ))
+
     # --- two names that may be one thing ---------------------------------------------------
     for a, b in things.look_alike_pairs(g):
         if person.id not in things.touching(g, {a.id, b.id}):
@@ -858,6 +891,16 @@ def _write_waits(session, g, person, parts, value) -> str:
     return f"whether {g.nodes[parts[2]].name} waits for a sign-off"
 
 
+def _write_answers_for(session, g, person, parts, value) -> str:
+    signoff.name_role(session, g, person, "accountable_for", value, parts[1])
+    return f"who answers for {g.nodes[parts[1]].name}"
+
+
+def _write_answers_for_confirm(session, g, person, parts, value) -> str:
+    signoff.answer_role(session, g, person, "accountable_for", parts[2], parts[1], value)
+    return f"who answers for {g.nodes[parts[1]].name}"
+
+
 def _write_missing_task(session, g, person, parts, value) -> str:
     role = g.nodes[person.role_id]
     task_id = slug("task", value)
@@ -899,6 +942,8 @@ WRITERS = {
     "signoff_amount": _write_signoff_amount,
     "signoff_above": _write_signoff_above,
     "waits": _write_waits,
+    "answers_for": _write_answers_for,
+    "answers_for_confirm": _write_answers_for_confirm,
 }
 
 

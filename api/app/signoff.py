@@ -230,6 +230,35 @@ def accountable(g: Graph, task_id: str, a: dict | None = None) -> dict | None:
     return _role_fact(g, best, a)
 
 
+def facts(g: Graph, task_id: str, a: dict | None = None) -> dict:
+    """Everything phase 8 knows about one task, for the task page: no person's name or id in it."""
+    return {**things.of_task(g, task_id, a), **of_task(g, task_id, a), "answers_for": accountable(g, task_id, a),
+            "currency": (a or {}).get("currency", "")}
+
+
+def for_outline(g: Graph, task_id: str) -> dict:
+    """The same facts, cut down to what a drafted automation outline should be told."""
+    told = facts(g, task_id)
+    approvers = []
+    for item in (told["sign_off"] or {}).get("approvers", []):
+        entry = {"role": item["role"], "status": item["status"]}
+        if item["limit_status"] == "disputed":
+            entry["limit"] = "people in the role disagree about it"
+        elif item["up_to"] is not None:
+            entry["up_to"] = item["up_to"]
+        if item["above"]:
+            entry["above_the_limit_of"] = item["above"]
+        approvers.append(entry)
+    who = told["answers_for"]
+    return {
+        "needs_before_it_can_start": [{"thing": t["name"], "status": t["status"]} for t in told["needs"]],
+        "produces": [{"thing": t["name"], "status": t["status"]} for t in told["produces"]],
+        "signed_off_by": approvers,
+        "waits_for_sign_off_on": [{"task": w["task"], "status": w["status"]} for w in told["waits_for"]],
+        "role_that_answers_for_it": {"role": who["role"], "status": who["status"]} if who else None,
+    }
+
+
 def named_by(g: Graph, pid: str) -> list[str]:
     """For a person's export: the roles they named, in words."""
     out = []

@@ -250,6 +250,7 @@ export type ProcessMapData = {
     cross_team: boolean;
   }[];
   same_names: { a: string; b: string; a_id: string; b_id: string; merged: boolean; status: string }[];
+  same_things: { a: string; b: string; a_id: string; b_id: string; merged: boolean; status: string }[];
   stats: {
     tasks_mapped: number;
     cross_team_handoffs: number;

@@ -157,6 +157,46 @@ export default function ProcessMap() {
           </div>
         </section>
       )}
+
+      {data.same_things.length > 0 && (
+        <section className="panel">
+          <h2>Names that look like the same thing</h2>
+          <p className="muted small pad-x">
+            If people merged two names that are really different things, separate them. Nothing was deleted by the
+            merge, so both come back with their own answers, and nobody is asked about the pair again.
+          </p>
+          <div className="scroll-x">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">One name</th>
+                  <th scope="col">The other</th>
+                  <th scope="col">What people said</th>
+                  <th scope="col">
+                    <span className="sr-only">Action</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.same_things.map((m) => (
+                  <tr key={`${m.a}=${m.b}`}>
+                    <td>{m.a}</td>
+                    <td>{m.b}</td>
+                    <td>{m.status}</td>
+                    <td>
+                      {m.merged && (
+                        <button type="button" onClick={() => void separate(m.a_id, m.b_id)}>
+                          Separate
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </>
   );
 }

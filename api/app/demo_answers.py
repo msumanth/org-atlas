@@ -12,7 +12,7 @@ import sys
 
 from sqlalchemy import select
 
-from . import cards
+from . import cards, things
 from .db import SessionLocal
 from .models import Person
 
@@ -44,6 +44,29 @@ TIMED = {
     ("priya", "Raise purchase order"): [8.5, 11.0, 9.2],
     ("sam", "Release payment"): [14.0, 17.5, 16.0],
 }
+# What each task needs before it can start and what is new or changed when it is done. Anything
+# else the feed suggests gets a no. "PO" and "Purchase order" are agreed to be one thing.
+NEEDS = {
+    "Approve purchase order": {"Purchase order"},
+    "Match invoice to PO": {"Invoice", "PO", "Purchase order", "Approved PO list"},
+    "Approve payment run": {"Payment run", "Invoice"},
+    "Release payment": {"Payment run"},
+    "Answer mismatch query": {"Mismatch query"},
+    "Reconcile bank statement": {"Bank statement"},
+}
+PRODUCES = {
+    "Raise purchase order": {"Purchase order"},
+    "Approve purchase order": {"Purchase order"},
+    "Receive invoice": {"Invoice"},
+    "Match invoice to PO": {"Invoice"},
+    "Approve payment run": {"Payment run"},
+    "Release payment": {"Payment"},
+    "Send approved PO list": {"Approved PO list"},
+}
+# One answer two colleagues give differently, so a disputed thing shows up.
+DISAGREES = ("chen", "needs", "Match invoice to PO", "Approved PO list")
+# The one thing somebody types, because nothing suggested fits.
+TYPED = {("priya", "name_need", "Raise purchase order"): "Purchase request"}
 RUBRIC_ORDER = ["structured_inputs", "explicit_rules", "needs_judgment", "sign_off_required", "error_tolerant"]
 STOP = object()
 
@@ -80,6 +103,14 @@ def choose(person: Person, card: cards.Card, names: dict[str, str]):
         return card.options[0]["value"]
     if rule == "merge":
         return False
+    if rule in ("needs", "produces"):
+        if (person.id, rule, task) == DISAGREES[:3] and rest[1] == things.thing_id(DISAGREES[3]):
+            return False
+        return rest[1] in {things.thing_id(name) for name in (NEEDS if rule == "needs" else PRODUCES).get(task, ())}
+    if rule in ("name_need", "name_output"):
+        return TYPED.get((person.id, rule, task))  # None is "Nothing else"
+    if rule == "same_thing":
+        return True
     return STOP
 
 

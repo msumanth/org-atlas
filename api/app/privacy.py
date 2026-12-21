@@ -13,6 +13,7 @@ from statistics import mean
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from . import things
 from .cards import _majority, longer_than_status, same_as_status
 from .graph import Graph
 from .models import Acknowledgement, Answer, Edge, Invite, Node, Person, SessionToken
@@ -30,6 +31,8 @@ def export_person(session: Session, person: Person) -> dict:
                      "at": a.created_at.isoformat()} for a in answers],
         "tasks_they_added": [n.name for n in session.scalars(select(Node).where(Node.type == "task"))
                              if n.props.get("reported_by") == person.id],
+        "things_they_named": [n.name for n in session.scalars(select(Node).where(Node.type == "artifact"))
+                              if n.props.get("reported_by") == person.id],
         "handoffs_they_reported": [f"{e.src} to {e.dst}" for e in session.scalars(select(Edge).where(Edge.type == "hands_off_to"))
                                    if e.reported_by == person.id],
     }
@@ -120,7 +123,13 @@ def forget_person(session: Session, person: Person) -> dict:
             node.props = props
             touched += 1
 
+    # What tasks need and produce, and which sign-offs they wait for: votes on edges that only
+    # exist while somebody says yes.
+    touched += things.forget(session, g, pid)
+
     for edge in list(g.edges):
+        if things.owns(g, edge):
+            continue
         votes = edge.props.get("answers")
         mine = isinstance(votes, dict) and pid in votes
         if not (mine or edge.reported_by == pid or edge.confirmed_by == pid or edge.props.get("disputed_by") == pid):

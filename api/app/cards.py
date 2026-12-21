@@ -2,10 +2,12 @@
 
 Promises this module keeps:
 
-1. Every card writes exactly one edge or one property (see WRITERS). The one
-   exception is adding a task nobody had listed: that writes the task and the
-   edge tying it to the person's role, because a task cannot exist here
-   without someone who does it.
+1. Every card writes exactly one edge or one property (see WRITERS). The
+   exceptions are both about naming something new. Adding a task nobody had
+   listed writes the task and the edge tying it to the person's role, because
+   a task cannot exist here without someone who does it. And the first yes
+   to a thing nobody has confirmed (something a task needs or produces)
+   writes the thing along with the edge, for the same reason.
 2. A handoff one person reports becomes a confirmation card for the other
    side. It is only "confirmed" when both agree. Two names are only treated
    as the same work when every team that does either one agrees.
@@ -25,7 +27,7 @@ from statistics import mean
 
 from sqlalchemy.orm import Session
 
-from . import analysis, similar
+from . import analysis, similar, things
 from .graph import Graph, answers_of
 from .models import Answer, Edge, Node, Person
 from .seed_import import slug
@@ -74,6 +76,13 @@ BASE = {
     "frequency": 40,
     "rubric": 40,
     "exception": 40,
+    # What an agent would need to know: asked once the flow and the scoring inputs are in,
+    # and sooner (see `rank`) for a task that is already recommended for automation.
+    "needs": 30,
+    "produces": 30,
+    "name_need": 30,
+    "name_output": 30,
+    "same_thing": 30,
     "volume_check": 20,       # a cross-check against the log, once the inputs are in
     "pairwise": 10,
     "timed": 5,               # last: it can only be answered while doing the task
@@ -110,6 +119,13 @@ def _opts(pairs) -> list[dict]:
     return [{"value": v, "label": label} for v, label in pairs]
 
 
+def _disowned(g: Graph, role: Node, person: Person, answers: dict, task: Node) -> bool:
+    """This person has said the task is not theirs, so nothing more is asked about it."""
+    performs = g.performs_edge(role.id, task.id)
+    said = (performs.props.get("answers", {}) if performs else {}).get(person.id)
+    return said is False or _value(answers, f"confirm_performs|{task.id}") is False
+
+
 def _value(answers: dict, key: str):
     value = answers.get(key)
     return None if value is None or value.get("skip") else value.get("value")
@@ -120,7 +136,8 @@ def _settled(votes: dict, person_id: str) -> bool:
     return len(others) >= SETTLED_BY and len(set(others)) == 1
 
 
-def rank(g: Graph, card: Card, task: Node | None, votes: dict | None = None) -> tuple[float, str]:
+def rank(g: Graph, card: Card, task: Node | None, votes: dict | None = None,
+         ready_for: str | None = None) -> tuple[float, str]:
     """How much answering this card would settle, and a line saying why.
 
     On top of the card type's starting point:
@@ -128,6 +145,8 @@ def rank(g: Graph, card: Card, task: Node | None, votes: dict | None = None) -> 
       +2   per task downstream of this one (up to 10): mistakes here travel further
       +0-5 by how often the task happens
       +15  colleagues have answered this differently, so this answer breaks a tie
+      +20  (`ready_for`) the task already has a recommendation, and this is one of the facts an
+           agent would need before it could take the task on
     """
     rule = card.key.split("|")[0]
     points = float(BASE[rule])
@@ -144,6 +163,9 @@ def rank(g: Graph, card: Card, task: Node | None, votes: dict | None = None) -> 
     if blocking:
         points += 20
         why = f"Needed before “{task.name}” can get a recommendation."
+    if ready_for:
+        points += 20
+        why = f"“{ready_for}” is recommended for automation, and this is needed before an agent could take it on."
     points += min(len(g.downstream(task.id)), 5) * 2
     runs = props.get("runs_per_month")
     if runs:
@@ -162,10 +184,20 @@ def build_cards(g: Graph, person: Person, answers: dict[str, dict],
     mine = {t.id for t in my_tasks}
     cards: list[Card] = []
 
-    def add(card: Card, task: Node | None = None, votes: dict | None = None) -> None:
-        card.priority, why = rank(g, card, task, votes)
+    def add(card: Card, task: Node | None = None, votes: dict | None = None, ready: bool = False) -> None:
+        card.priority, why = rank(g, card, task, votes, task.name if ready and task and task.id in recommended() else None)
         card.why = why or card.why
         cards.append(card)
+
+    worth: set[str] | None = None
+
+    def recommended() -> set[str]:
+        """This person's tasks that already have a recommendation to automate. Worked out once, and only if asked."""
+        nonlocal worth
+        if worth is None:
+            worth = {t.id for t in my_tasks
+                     if analysis.analyse_task(g, t)["recommendation"]["option"] in ("full", "assist")}
+        return worth
 
     # --- handoffs someone else reported that touch this person's work ------------
     for h in g.handoffs():
@@ -350,6 +382,67 @@ def build_cards(g: Graph, person: Person, answers: dict[str, dict],
                 hint="Yes or no.",
                 records=f"{label} on {t.name}",
             ), t, votes)
+
+    # --- what each task needs and produces ------------------------------------------------
+    for t in my_tasks:
+        if _disowned(g, role, person, answers, t):
+            continue
+        dept = g.props(t.id).get("department", "")
+        for rel, rule in things.RELATIONS.items():
+            shown, waiting = 0, False
+            for thing, name, why_suggested in things.suggest(g, t.id, rel):
+                key = f"{rule}|{t.id}|{thing}"
+                votes = things.votes(g, rel, t.id, thing)
+                if key in answers or person.id in votes or _settled(votes, person.id):
+                    continue
+                if shown == things.MAX_OPEN_SUGGESTIONS:
+                    waiting = True  # more to ask, a couple at a time
+                    break
+                shown += 1
+                add(Card(
+                    key=key,
+                    kind="yesno",
+                    chip=dept,
+                    tag="What it needs" if rel == "requires" else "What it produces",
+                    source=why_suggested,
+                    question=f"Do you need “{name}” before you can start “{t.name}”?" if rel == "requires"
+                    else f"When “{t.name}” is done, is there a new or changed “{name}”?",
+                    hint="Yes or no.",
+                    records=f"{rel}: {t.name} and {name}",
+                ), t, votes, ready=True)
+            if not shown and not waiting and not things.stands(g, t.id, rel):
+                # Every suggestion has been answered and nothing stands: only now ask them to type.
+                add(Card(
+                    key=f"name_need|{t.id}" if rel == "requires" else f"name_output|{t.id}",
+                    kind="text",
+                    chip=dept,
+                    tag="What it needs" if rel == "requires" else "What it produces",
+                    source="Nothing we suggested fits, so this is the one to put in your own words.",
+                    question=f"Name one thing you need before you can start “{t.name}”." if rel == "requires"
+                    else f"Name one thing that is new or changed when “{t.name}” is done.",
+                    hint="A few words, the way you would say it to a colleague: “invoice”, “signed contract”.",
+                    records=f"{rel}: a thing for {t.name}",
+                    none_label="Nothing else",
+                    max_length=things.NAME_MAX,
+                ), t, ready=True)
+
+    # --- two names that may be one thing ---------------------------------------------------
+    for a, b in things.look_alike_pairs(g):
+        if person.id not in things.touching(g, {a.id, b.id}):
+            continue
+        edge = next((e for e in g.edges_of("same_as") if (e.src, e.dst) == (a.id, b.id)), None)
+        if edge and (edge.status == "disputed" or person.id in edge.props.get("answers", {})):
+            continue  # someone has already said these are different, or this person has answered
+        add(Card(
+            key=f"same_thing|{a.id}|{b.id}",
+            kind="yesno",
+            chip=role.props.get("department", ""),
+            tag="Same thing?",
+            source="These two names came up for things your work touches.",
+            question=f"Are “{a.name}” and “{b.name}” the same thing?",
+            hint="Yes if they are two names for one thing. No if they are different things.",
+            records=f"same-as: {a.name} and {b.name}",
+        ))
 
     # --- stated volume, to hold against this person's own logged volume -----------------
     for t in my_tasks:
@@ -600,6 +693,41 @@ def _write_pairwise(session, g, person, parts, value) -> str:
     return f"which is longer: {g.nodes[value].name}"
 
 
+def _write_thing(session, g, person, parts, value) -> str:
+    rel = "requires" if parts[0] == "needs" else "produces"
+    task = g.nodes[parts[1]]
+    name = next((n for tid, n, _ in things.suggest(g, task.id, rel) if tid == parts[2]), parts[2])
+    edge = things.cast(session, g, person, rel, task.id, parts[2], value, name=name)
+    link = "needs" if rel == "requires" else "produces"
+    return f"{rel}: {task.name} {link} {name} ({edge.status if edge else 'not so'})"
+
+
+def _write_named_thing(session, g, person, parts, value) -> str:
+    rel = "requires" if parts[0] == "name_need" else "produces"
+    task = g.nodes[parts[1]]
+    known = things.existing(g, value)
+    thing = things.same(g).get(known.id, known.id) if known else things.thing_id(value)
+    name = g.nodes[thing].name if thing in g.nodes else value
+    things.cast(session, g, person, rel, task.id, thing, True, name=name, origin="reported")
+    return f"{rel}: {task.name} {'needs' if rel == 'requires' else 'produces'} {name}"
+
+
+def _write_same_thing(session, g, person, parts, value) -> str:
+    first, second = parts[1], parts[2]
+    edge = next((e for e in g.edges_of("same_as") if (e.src, e.dst) == (first, second)), None)
+    if edge is None:
+        edge = Edge(type="same_as", src=first, dst=second, props={}, source="answer", status="one_side",
+                    reported_by=person.id)
+        session.add(edge)
+    votes = {**edge.props.get("answers", {}), person.id: value}
+    edge.props = {**edge.props, "answers": votes}
+    edge.status = things.same_thing_status(g, first, second, votes)
+    if edge.status == "confirmed":
+        edge.confirmed_by = person.id
+    wording = {"confirmed": "now shown as one", "disputed": "kept apart", "one_side": "waiting on a colleague"}
+    return f"same-as: {g.nodes[first].name} and {g.nodes[second].name} ({wording[edge.status]})"
+
+
 def _write_missing_task(session, g, person, parts, value) -> str:
     role = g.nodes[person.role_id]
     task_id = slug("task", value)
@@ -630,6 +758,11 @@ WRITERS = {
     "merge": _write_merge,
     "pairwise": _write_pairwise,
     "missing_task": _write_missing_task,
+    "needs": _write_thing,
+    "produces": _write_thing,
+    "name_need": _write_named_thing,
+    "name_output": _write_named_thing,
+    "same_thing": _write_same_thing,
 }
 
 
@@ -669,7 +802,7 @@ def apply_answer(session: Session, person: Person, card_key: str, value, skip: b
         elif card.kind == "text":
             if not isinstance(value, str):
                 raise ValueError("this card needs some text")
-            value = _clean_task_name(g, person, value)
+            value = _clean_task_name(g, person, value) if parts[0] == "missing_task" else things.clean_name(value)
         elif card.kind == "timer":
             if isinstance(value, bool) or not isinstance(value, (int, float)):
                 raise ValueError("this card needs a time in minutes")

@@ -120,7 +120,7 @@ def test_a_limit_is_a_yes_then_an_amount_then_who_is_above(session):
 
     answer(session, "maria", limit, True)
     assert card(session, "maria", amount).kind == "number"
-    assert PM not in {o["value"] for o in card(session, "maria", above).options}
+    assert above not in keys(session, "maria")  # the amount first, then who is above it
     with pytest.raises(ValueError):
         answer(session, "maria", amount, "a lot")
     with pytest.raises(ValueError):
@@ -131,6 +131,7 @@ def test_a_limit_is_a_yes_then_an_amount_then_who_is_above(session):
     props = edge(session, "approves", PM, D_PO).props
     assert (props["has_limit"], props["up_to"], props["limit_status"]) == (True, 10000, "confirmed")
 
+    assert PM not in {o["value"] for o in card(session, "maria", above).options}
     answer(session, "maria", above, FM)
     higher = edge(session, "approves", FM, D_PO)
     assert (higher.status, higher.props["above"]) == ("one_side", PM)

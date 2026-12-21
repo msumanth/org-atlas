@@ -495,7 +495,9 @@ def build_cards(g: Graph, person: Person, answers: dict[str, dict],
                     placeholder="For example: 10000",
                     records=f"limit amount: {role.name} on {t.name}",
                 ), t, ready=True)
-                if not any(o.props.get("above") == role.id for o in approvers):
+                # The amount first (given or skipped), then who signs off above it.
+                if f"signoff_amount|{d.id}|{role.id}" in answers \
+                        and not any(o.props.get("above") == role.id for o in approvers):
                     add(Card(
                         key=f"signoff_above|{d.id}|{role.id}",
                         kind="select",

@@ -23,7 +23,7 @@ import csv
 import hashlib
 import re
 from collections import Counter, defaultdict
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from statistics import median
 
@@ -120,6 +120,9 @@ def build_graph(session: Session, rows: dict[str, list[dict]], process_name: str
     headcount: Counter = Counter()
     for row in org_chart:
         role = node("role", row["role"], department=row["department"])
+        # The department is also a node of its own, so it can be exported and, later, nested.
+        # The text on the role stays: everything that reads it goes on working.
+        edge("part_of", role, node("unit", row["department"]))
         people.append(Person(id=row["person_id"], name=row["name"], role_id=role.id))
         person_role[row["person_id"]] = role
         headcount[role.id] += 1
@@ -264,6 +267,12 @@ def build_graph(session: Session, rows: dict[str, list[dict]], process_name: str
         for stale in ("wording", "ai_pairs", "specs", "walkthroughs", "shadow_runs"):
             set_setting(session, stale, None)
     set_setting(session, "process", {"name": process_name, "sample": sample})
+    # When the records were loaded and the period the log covers: the time on every fact that came from records.
+    set_setting(session, "records", {
+        "imported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "log_from": min(stamps).date().isoformat() if stamps else None,
+        "log_to": max(stamps).date().isoformat() if stamps else None,
+    })
     session.commit()
     summary = {
         **kept,

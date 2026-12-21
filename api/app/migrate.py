@@ -9,6 +9,12 @@ from .db import Base, engine
 
 STATEMENTS = [
     "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS actor VARCHAR",
+    # Time on every fact (0.8.0). No default: rows from before keep these empty.
+    "ALTER TABLE nodes ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ",
+    "ALTER TABLE nodes ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ",
+    "ALTER TABLE edges ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ",
+    "ALTER TABLE edges ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ",
+    "ALTER TABLE edges ADD COLUMN IF NOT EXISTS confirmed_at TIMESTAMPTZ",
 ]
 
 

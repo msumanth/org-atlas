@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import __version__, ai, analysis, assist, assumptions, audit, auth, cards, privacy, report, validation
+from . import __version__, ai, analysis, assist, assumptions, audit, auth, cards, privacy, report, signoff, validation
 from .db import get_session
 from .migrate import migrate
 from .graph import Graph
@@ -170,9 +170,11 @@ def _candidate(session: Session, task_id: str) -> dict:
     if task is None or task.type != "task" or g.canon(task_id) != task_id:
         raise HTTPException(404, "No such task")
     shadows = validation.shadow_runs(session)
-    return {**analysis.analyse_task(g, task, assumptions.load(session), shadows),
+    a = assumptions.load(session)
+    return {**analysis.analyse_task(g, task, a, shadows),
             "checks": validation.task_checks(g, task_id, get_setting(session, "finance_signoff"),
                                              validation.walkthroughs(session), shadows),
+            "facts": signoff.facts(g, task_id, a),
             "spec": assist.spec_for(session, task_id)}
 
 
@@ -608,6 +610,8 @@ def admin_separate(body: PairIn, who: SessionToken = Depends(auth.require_admin)
         raise HTTPException(404, "Those two are not merged.")
     edge.status = "disputed"
     edge.props = {**edge.props, "separated_by": audit.actor_of(who)}
+    session.commit()
+    signoff.sync(session, Graph(session))  # two tasks again: each has its own sign-off, or none
     session.commit()
     names = [session.get(Node, first).name, session.get(Node, second).name]
     audit.record(session, who, "separated two merged names", names=names)

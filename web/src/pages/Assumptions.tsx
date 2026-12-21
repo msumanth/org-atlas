@@ -26,7 +26,7 @@ export default function AssumptionsPage() {
 
   const setOption = (key: OptionKey, field: keyof Assumptions["options"]["full"], value: number) =>
     setForm({ ...form, options: { ...form.options, [key]: { ...form.options[key], [field]: value } } });
-  const setTop = (field: Exclude<keyof Assumptions, "options">, value: number) => setForm({ ...form, [field]: value });
+  const setTop = (field: Exclude<keyof Assumptions, "options" | "currency">, value: number) => setForm({ ...form, [field]: value });
 
   const save = async () => {
     setError("");
@@ -106,6 +106,18 @@ export default function AssumptionsPage() {
           </Field>
           <Field label="Working hours in a month" hint="One full-time person. The time people give is checked against it.">
             <Num label="Working hours in a month" value={form.working_hours_per_month} onChange={(n) => setTop("working_hours_per_month", n)} />
+          </Field>
+          <Field label="A fact is old after this many days" hint="Counted from when it was last said or agreed. Old facts are flagged, not asked again.">
+            <Num label="Days until a fact is old" value={form.stale_after_days} onChange={(n) => setTop("stale_after_days", n)} />
+          </Field>
+          <Field label="Currency label" hint="Shown beside sign-off limits, for example EUR. The same currency as the rates below.">
+            <input
+              type="text"
+              maxLength={8}
+              aria-label="Currency label"
+              value={form.currency}
+              onChange={(e) => setForm({ ...form, currency: e.target.value })}
+            />
           </Field>
         </div>
       </section>

@@ -25,6 +25,8 @@ DEFAULTS = {
     "risk_full_below": 150,    # full automation only under this risk score
     "daily_target": 20,        # cards a person is nudged towards per day
     "working_hours_per_month": 160,  # one full-time person; what stated time is checked against
+    "stale_after_days": 180,   # a fact nobody has said or agreed to for this long is flagged as stale
+    "currency": "",            # shown beside sign-off limits; the same currency as the loaded rates
 }
 
 # --- Fixed for now -----------------------------------------------------------
@@ -102,6 +104,13 @@ def validate(payload: dict) -> dict:
     out["daily_target"] = number(payload.get("daily_target"), "Daily target", 1, 200)
     out["working_hours_per_month"] = number(payload.get("working_hours_per_month", DEFAULTS["working_hours_per_month"]),
                                             "Working hours in a month", 1, 744)
+    out["stale_after_days"] = number(payload.get("stale_after_days", DEFAULTS["stale_after_days"]),
+                                     "Days until a fact is stale", 1, 3650)
+    currency = payload.get("currency", DEFAULTS["currency"])
+    if not isinstance(currency, str) or len(currency.strip()) > 8:
+        problems.append("The currency label must be text of at most 8 characters.")
+        currency = ""
+    out["currency"] = currency.strip()
     if not problems and out["score_leave_below"] > out["score_full_from"]:
         problems.append("The leave-as-is score cannot be above the full-automation score.")
     if problems:

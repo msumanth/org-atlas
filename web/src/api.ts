@@ -1,8 +1,9 @@
 export type Card = {
   key: string;
-  kind: "yesno" | "select" | "pair" | "text" | "timer";
+  kind: "yesno" | "select" | "pair" | "text" | "number" | "timer";
   why: string;
   none_label: string;
+  placeholder: string;
   max_length: number;
   chip: string;
   tag: string;
@@ -105,7 +106,32 @@ export type Spec = {
   at: string;
   for_option: string | null;
 };
-export type CandidateData = TaskAnalysis & { checks: Check[]; spec: Spec | null };
+/** How a fact stands: who agreed, when it was last said, and whether that is longer ago than the assumptions allow. */
+export type FactStanding = {
+  status: "record" | "one_side" | "confirmed" | "disputed";
+  source: string;
+  at: string | null;
+  stale?: boolean;
+  agree?: number;
+  disagree?: number;
+};
+export type ThingFact = FactStanding & { id: string; name: string; also_called: string[] };
+export type RoleFact = FactStanding & { role: string; role_id: string };
+export type ApproverFact = RoleFact & {
+  has_limit: boolean | null;
+  up_to: number | null;
+  limit_status: "one_side" | "confirmed" | "disputed" | null;
+  above: string | null;
+};
+export type TaskFacts = {
+  needs: ThingFact[];
+  produces: ThingFact[];
+  sign_off: { decision: string; approvers: ApproverFact[] } | null;
+  waits_for: (FactStanding & { decision: string; task: string })[];
+  answers_for: RoleFact | null;
+  currency: string;
+};
+export type CandidateData = TaskAnalysis & { checks: Check[]; facts: TaskFacts; spec: Spec | null };
 
 export type ValidationData = {
   handoffs: {
@@ -250,6 +276,7 @@ export type ProcessMapData = {
     cross_team: boolean;
   }[];
   same_names: { a: string; b: string; a_id: string; b_id: string; merged: boolean; status: string }[];
+  same_things: { a: string; b: string; a_id: string; b_id: string; merged: boolean; status: string }[];
   stats: {
     tasks_mapped: number;
     cross_team_handoffs: number;
@@ -291,6 +318,8 @@ export type Assumptions = {
   risk_full_below: number;
   daily_target: number;
   working_hours_per_month: number;
+  stale_after_days: number;
+  currency: string;
 };
 export type AssumptionsData = {
   assumptions: Assumptions;

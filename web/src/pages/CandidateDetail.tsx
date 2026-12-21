@@ -1,6 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, type CandidateData, type OptionKey, type OptionNumbers, type Spec } from "../api";
+import {
+  api,
+  type ApproverFact,
+  type CandidateData,
+  type FactStanding,
+  type OptionKey,
+  type OptionNumbers,
+  type Spec,
+  type TaskFacts,
+} from "../api";
 import { useSession } from "../session";
 
 const BLURB: Record<OptionKey, string> = {
@@ -130,6 +139,11 @@ export default function CandidateDetail() {
       </section>
 
       <section className="stack">
+        <h2 className="step">What the task takes</h2>
+        <TaskFactsTable facts={data.facts} />
+      </section>
+
+      <section className="stack">
         <h2 className="step">Automation outline</h2>
         <div className="panel pad">
           {data.spec ? (
@@ -195,6 +209,79 @@ function SpecView({ spec }: { spec: Spec }) {
     </>
   );
 }
+
+const STANDING: Record<FactStanding["status"], string> = {
+  confirmed: "Agreed",
+  one_side: "One person said so",
+  disputed: "People disagree",
+  record: "From records",
+};
+
+function limitWords(a: ApproverFact, currency: string): string {
+  if (a.limit_status === "disputed") return "people in the role disagree about the limit";
+  if (a.has_limit === false) return "any amount";
+  if (a.up_to !== null) return `up to ${currency ? `${currency} ` : ""}${a.up_to.toLocaleString("en-US")}`;
+  if (a.has_limit) return "there is a limit, amount not given yet";
+  return "limit not asked yet";
+}
+
+function TaskFactsTable({ facts }: { facts: TaskFacts }) {
+  const rows: { kind: string; what: string; standing: FactStanding; waiting?: string }[] = [
+    ...facts.needs.map((t) => ({ kind: "Needs", what: withAliases(t.name, t.also_called), standing: t })),
+    ...facts.produces.map((t) => ({ kind: "Produces", what: withAliases(t.name, t.also_called), standing: t })),
+    ...(facts.sign_off?.approvers ?? []).map((a) => ({
+      kind: "Signed off by",
+      what: `${a.role}, ${a.above ? `above what ${a.above} may sign, ` : ""}${limitWords(a, facts.currency)}`,
+      standing: a,
+      waiting: "Named, waiting for the role to confirm",
+    })),
+    ...facts.waits_for.map((w) => ({ kind: "Waits for", what: `Sign-off on ${w.task}`, standing: w })),
+    ...(facts.answers_for
+      ? [{ kind: "Answers for it", what: facts.answers_for.role, standing: facts.answers_for, waiting: "Named, waiting for the role to confirm" }]
+      : []),
+  ];
+  const nobodyNamed = facts.sign_off !== null && facts.sign_off.approvers.length === 0;
+  return (
+    <div className="panel">
+      <p className="muted small pad-x">
+        What the task needs before it can start, what it leaves behind, who signs it off and who answers for it. People
+        say these on cards in their feed. Anything not listed has not been said yet.
+      </p>
+      {nobodyNamed && <p className="notice">This task has to be signed off, and nobody has said yet who does that.</p>}
+      {rows.length === 0 ? (
+        <p className="muted pad-x">Nothing has been said about this task yet.</p>
+      ) : (
+        <div className="scroll-x">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Fact</th>
+                <th scope="col">What</th>
+                <th scope="col">How it stands</th>
+                <th scope="col">Last said</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={`${row.kind}:${row.what}`}>
+                  <td style={{ whiteSpace: "nowrap" }}>{row.kind}</td>
+                  <td>{row.what}</td>
+                  <td>{row.standing.status === "one_side" && row.waiting ? row.waiting : STANDING[row.standing.status]}</td>
+                  <td>
+                    {row.standing.at ? new Date(row.standing.at).toLocaleDateString() : "Before dates were kept"}
+                    {row.standing.stale && <span className="chip chip-orange">Old, check it</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const withAliases = (name: string, others: string[]) => (others.length ? `${name} (also called ${others.join(", ")})` : name);
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (

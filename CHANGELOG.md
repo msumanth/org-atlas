@@ -2,6 +2,18 @@
 
 Versions are 0.x until Org Atlas has been through a real pilot; 1.0.0 is reserved for that. Each version is a git tag. Fuller notes for each are in `docs/05 Log/Version History.md` and `docs/06 Build/`.
 
+## 0.8.0 (2026-12-21) Things and sign-offs
+
+- Cards for what each task needs and produces, suggested from names and neighbouring work, settled by the people who do the task
+- Two names for one thing can be merged, and separated again by an administrator
+- A Decision beside each task that needs sign-off: who signs it off, up to what amount, who signs off above that, and which tasks wait for it
+- A number card for the amount
+- Who answers for each task today, confirmed by the role named
+- Every fact carries when it was first said, last changed and last agreed; old facts are flagged
+- Departments are also nodes
+- Task page lists the new facts with how each stands; Assumptions gain a stale-after setting and a currency label
+- Eighteen competency questions as SQL, with tests for the six new ones
+
 ## 0.7.0 (2026-12-07) Time checks
 
 - Event log import takes an optional start time; time per run is measured from it

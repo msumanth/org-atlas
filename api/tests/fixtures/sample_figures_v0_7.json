@@ -1,0 +1,1248 @@
+{
+ "candidates": {
+  "roles": [
+   {
+    "hours_freed": 48.6,
+    "hours_total": 78.5,
+    "left_over": [
+     "Receive invoice"
+    ],
+    "people": 2,
+    "reviewed": [
+     "Match invoice to PO"
+    ],
+    "role": "AP specialist",
+    "saving": "counted"
+   },
+   {
+    "hours_freed": 12.9,
+    "hours_total": 21.1,
+    "left_over": [
+     "Send approved PO list",
+     "Answer mismatch query"
+    ],
+    "people": 2,
+    "reviewed": [
+     "Raise purchase order"
+    ],
+    "role": "Buyer",
+    "saving": "counted"
+   },
+   {
+    "hours_freed": 0.0,
+    "hours_total": 4.2,
+    "left_over": [
+     "Approve payment run"
+    ],
+    "people": 1,
+    "reviewed": [],
+    "role": "Finance manager",
+    "saving": "none"
+   },
+   {
+    "hours_freed": 0.0,
+    "hours_total": 6.0,
+    "left_over": [
+     "Approve purchase order"
+    ],
+    "people": 1,
+    "reviewed": [],
+    "role": "Procurement manager",
+    "saving": "none"
+   },
+   {
+    "hours_freed": 0.0,
+    "hours_total": 33.5,
+    "left_over": [
+     "Reconcile bank statement",
+     "Release payment"
+    ],
+    "people": 1,
+    "reviewed": [],
+    "role": "Treasury analyst",
+    "saving": "none"
+   }
+  ],
+  "summary": {
+   "hours_freed": 61.5,
+   "roles_unowned": 0,
+   "tasks_total": 9,
+   "tasks_worth_automating": 2
+  },
+  "tasks": [
+   {
+    "also_called": [],
+    "blast_radius": {
+     "label": "3 tasks, 2 teams",
+     "task_count": 3,
+     "tasks": [
+      "Approve payment run",
+      "Match invoice to PO",
+      "Release payment"
+     ],
+     "team_count": 2
+    },
+    "department": "Finance",
+    "exception_rate_reported": 0.0,
+    "frequency": "daily",
+    "hourly_rate": 60.0,
+    "hours_per_month": 9.0,
+    "id": "task:receive-invoice",
+    "minutes_per_run": 4.5,
+    "name": "Receive invoice",
+    "options": {
+     "assist": {
+      "build_cost": 10000,
+      "error_cost": null,
+      "hours_freed": 6.3,
+      "key": "assist",
+      "label": "AI-assist with review",
+      "npv": {
+       "12": -10250,
+       "24": -10477,
+       "36": -10682
+      },
+      "payback_months": null,
+      "risk": {
+       "detection": 1,
+       "label": "low",
+       "occurrence": 1,
+       "score": 9,
+       "severity": 9
+      },
+      "run_cost": 400
+     },
+     "full": {
+      "build_cost": 24000,
+      "error_cost": null,
+      "hours_freed": 8.1,
+      "key": "full",
+      "label": "Fully automate",
+      "npv": {
+       "12": -25297,
+       "24": -26470,
+       "36": -27533
+      },
+      "payback_months": null,
+      "risk": {
+       "detection": 3,
+       "label": "low",
+       "occurrence": 1,
+       "score": 27,
+       "severity": 9
+      },
+      "run_cost": 600
+     },
+     "leave": {
+      "build_cost": 0,
+      "error_cost": null,
+      "hours_freed": 0.0,
+      "key": "leave",
+      "label": "Leave as is",
+      "npv": {},
+      "payback_months": null,
+      "risk": {
+       "detection": 2,
+       "label": "low",
+       "occurrence": 1,
+       "score": 18,
+       "severity": 9
+      },
+      "run_cost": 0
+     }
+    },
+    "origin": "event_log",
+    "outside_system": false,
+    "recommendation": {
+     "option": "leave",
+     "reason": "At 9.0 hours a month it does not pay back the build cost."
+    },
+    "rework_rate_record": 0.0,
+    "role": "AP specialist",
+    "runs_per_month": 120.0,
+    "score": 100,
+    "shadow_run": null,
+    "single_person": false,
+    "system": "ERP",
+    "time": {
+     "logged": 4.5,
+     "logged_runs": 120,
+     "minutes": 4.5,
+     "source": "log",
+     "stated": 10.0,
+     "timed": null,
+     "timed_people": 0,
+     "timed_samples": 0
+    },
+    "time_conflicts": []
+   },
+   {
+    "also_called": [],
+    "blast_radius": {
+     "label": "2 tasks, 2 teams",
+     "task_count": 2,
+     "tasks": [
+      "Approve payment run",
+      "Release payment"
+     ],
+     "team_count": 2
+    },
+    "department": "Treasury",
+    "exception_rate_reported": 0.0,
+    "frequency": "monthly",
+    "hourly_rate": 70.0,
+    "hours_per_month": 1.5,
+    "id": "task:reconcile-bank-statement",
+    "minutes_per_run": 90.0,
+    "name": "Reconcile bank statement",
+    "options": {
+     "assist": {
+      "build_cost": 10000,
+      "error_cost": null,
+      "hours_freed": 1.0,
+      "key": "assist",
+      "label": "AI-assist with review",
+      "npv": {
+       "12": -13754,
+       "24": -17151,
+       "36": -20227
+      },
+      "payback_months": null,
+      "risk": {
+       "detection": 1,
+       "label": "low",
+       "occurrence": 1,
+       "score": 7,
+       "severity": 7
+      },
+      "run_cost": 400
+     },
+     "full": {
+      "build_cost": 24000,
+      "error_cost": null,
+      "hours_freed": 1.4,
+      "key": "full",
+      "label": "Fully automate",
+      "npv": {
+       "12": -29710,
+       "24": -34879,
+       "36": -39558
+      },
+      "payback_months": null,
+      "risk": {
+       "detection": 3,
+       "label": "low",
+       "occurrence": 1,
+       "score": 21,
+       "severity": 7
+      },
+      "run_cost": 600
+     },
+     "leave": {
+      "build_cost": 0,
+      "error_cost": null,
+      "hours_freed": 0.0,
+      "key": "leave",
+      "label": "Leave as is",
+      "npv": {},
+      "payback_months": null,
+      "risk": {
+       "detection": 2,
+       "label": "low",
+       "occurrence": 1,
+       "score": 14,
+       "severity": 7
+      },
+      "run_cost": 0
+     }
+    },
+    "origin": "sop",
+    "outside_system": false,
+    "recommendation": {
+     "option": "leave",
+     "reason": "At 1.5 hours a month it does not pay back the build cost."
+    },
+    "rework_rate_record": null,
+    "role": "Treasury analyst",
+    "runs_per_month": 1,
+    "score": 100,
+    "shadow_run": null,
+    "single_person": true,
+    "system": "ERP",
+    "time": {
+     "logged": null,
+     "logged_runs": 0,
+     "minutes": 90.0,
+     "source": "stated",
+     "stated": 90.0,
+     "timed": null,
+     "timed_people": 0,
+     "timed_samples": 0
+    },
+    "time_conflicts": []
+   },
+   {
+    "also_called": [],
+    "blast_radius": {
+     "label": "3 tasks, 3 teams",
+     "task_count": 3,
+     "tasks": [
+      "Approve payment run",
+      "Match invoice to PO",
+      "Release payment"
+     ],
+     "team_count": 3
+    },
+    "department": "Procurement",
+    "exception_rate_reported": 0.0,
+    "frequency": "weekly",
+    "hourly_rate": 55.0,
+    "hours_per_month": 2.0,
+    "id": "task:send-approved-po-list",
+    "minutes_per_run": 30.0,
+    "name": "Send approved PO list",
+    "options": {
+     "assist": {
+      "build_cost": 10000,
+      "error_cost": null,
+      "hours_freed": 1.4,
+      "key": "assist",
+      "label": "AI-assist with review",
+      "npv": {
+       "12": -13674,
+       "24": -17000,
+       "36": -20010
+      },
+      "payback_months": null,
+      "risk": {
+       "detection": 1,
+       "label": "low",
+       "occurrence": 1,
+       "score": 9,
+       "severity": 9
+      },
+      "run_cost": 400
+     },
+     "full": {
+      "build_cost": 24000,
+      "error_cost": null,
+      "hours_freed": 1.8,
+      "key": "full",
+      "label": "Fully automate",
+      "npv": {
+       "12": -29699,
+       "24": -34857,
+       "36": -39527
+      },
+      "payback_months": null,
+      "risk": {
+       "detection": 3,
+       "label": "low",
+       "occurrence": 1,
+       "score": 27,
+       "severity": 9
+      },
+      "run_cost": 600
+     },
+     "leave": {
+      "build_cost": 0,
+      "error_cost": null,
+      "hours_freed": 0.0,
+      "key": "leave",
+      "label": "Leave as is",
+      "npv": {},
+      "payback_months": null,
+      "risk": {
+       "detection": 2,
+       "label": "low",
+       "occurrence": 1,
+       "score": 18,
+       "severity": 9
+      },
+      "run_cost": 0
+     }
+    },
+    "origin": "sop",
+    "outside_system": true,
+    "recommendation": {
+     "option": "leave",
+     "reason": "At 2.0 hours a month it does not pay back the build cost."
+    },
+    "rework_rate_record": null,
+    "role": "Buyer",
+    "runs_per_month": 4,
+    "score": 100,
+    "shadow_run": null,
+    "single_person": false,
+    "system": "Email",
+    "time": {
+     "logged": null,
+     "logged_runs": 0,
+     "minutes": 30.0,
+     "source": "stated",
+     "stated": 30.0,
+     "timed": null,
+     "timed_people": 0,
+     "timed_samples": 0
+    },
+    "time_conflicts": []
+   },
+   {
+    "also_called": [],
+    "blast_radius": {
+     "label": "2 tasks, 2 teams",
+     "task_count": 2,
+     "tasks": [
+      "Approve payment run",
+      "Release payment"
+     ],
+     "team_count": 2
+    },
+    "department": "Finance",
+    "exception_rate_reported": 0.5,
+    "frequency": "daily",
+    "hourly_rate": 60.0,
+    "hours_per_month": 69.5,
+    "id": "task:match-invoice-to-po",
+    "minutes_per_run": 30.0,
+    "name": "Match invoice to PO",
+    "options": {
+     "assist": {
+      "build_cost": 10000,
+      "error_cost": null,
+      "hours_freed": 48.6,
+      "key": "assist",
+      "label": "AI-assist with review",
+      "npv": {
+       "12": 18618,
+       "24": 44524,
+       "36": 67974
+      },
+      "payback_months": 4,
+      "risk": {
+       "detection": 5,
+       "label": "high",
+       "occurrence": 6,
+       "score": 210,
+       "severity": 7
+      },
+      "run_cost": 400
+     },
+     "full": {
+      "build_cost": 24000,
+      "error_cost": null,
+      "hours_freed": 62.6,
+      "key": "full",
+      "label": "Fully automate",
+      "npv": {
+       "12": 11898,
+       "24": 44393,
+       "36": 73808
+      },
+      "payback_months": 8,
+      "risk": {
+       "detection": 8,
+       "label": "high",
+       "occurrence": 6,
+       "score": 336,
+       "severity": 7
+      },
+      "run_cost": 600
+     },
+     "leave": {
+      "build_cost": 0,
+      "error_cost": null,
+      "hours_freed": 0.0,
+      "key": "leave",
+      "label": "Leave as is",
+      "npv": {},
+      "payback_months": null,
+      "risk": {
+       "detection": 2,
+       "label": "medium",
+       "occurrence": 6,
+       "score": 84,
+       "severity": 7
+      },
+      "run_cost": 0
+     }
+    },
+    "origin": "event_log",
+    "outside_system": false,
+    "recommendation": {
+     "option": "assist",
+     "reason": "It frees 48.6 of 69.5 hours a month and pays back in 4 months, and a person still reviews each result."
+    },
+    "rework_rate_record": 0.158,
+    "role": "AP specialist",
+    "runs_per_month": 139.0,
+    "score": 80,
+    "shadow_run": null,
+    "single_person": false,
+    "system": "ERP",
+    "time": {
+     "logged": null,
+     "logged_runs": 0,
+     "minutes": 30.0,
+     "source": "stated",
+     "stated": 30.0,
+     "timed": null,
+     "timed_people": 0,
+     "timed_samples": 0
+    },
+    "time_conflicts": []
+   },
+   {
+    "also_called": [],
+    "blast_radius": {
+     "label": "5 tasks, 3 teams",
+     "task_count": 5,
+     "tasks": [
+      "Approve payment run",
+      "Approve purchase order",
+      "Match invoice to PO",
+      "Receive invoice",
+      "Release payment"
+     ],
+     "team_count": 3
+    },
+    "department": "Procurement",
+    "exception_rate_reported": 0.0,
+    "frequency": "daily",
+    "hourly_rate": 55.0,
+    "hours_per_month": 18.4,
+    "id": "task:raise-purchase-order",
+    "minutes_per_run": 9.2,
+    "name": "Raise purchase order",
+    "options": {
+     "assist": {
+      "build_cost": 10000,
+      "error_cost": null,
+      "hours_freed": 12.9,
+      "key": "assist",
+      "label": "AI-assist with review",
+      "npv": {
+       "12": -6480,
+       "24": -3293,
+       "36": -408
+      },
+      "payback_months": 33,
+      "risk": {
+       "detection": 1,
+       "label": "low",
+       "occurrence": 1,
+       "score": 10,
+       "severity": 10
+      },
+      "run_cost": 400
+     },
+     "full": {
+      "build_cost": 24000,
+      "error_cost": null,
+      "hours_freed": 16.6,
+      "key": "full",
+      "label": "Fully automate",
+      "npv": {
+       "12": -20440,
+       "24": -17217,
+       "36": -14300
+      },
+      "payback_months": 77,
+      "risk": {
+       "detection": 3,
+       "label": "low",
+       "occurrence": 1,
+       "score": 30,
+       "severity": 10
+      },
+      "run_cost": 600
+     },
+     "leave": {
+      "build_cost": 0,
+      "error_cost": null,
+      "hours_freed": 0.0,
+      "key": "leave",
+      "label": "Leave as is",
+      "npv": {},
+      "payback_months": null,
+      "risk": {
+       "detection": 2,
+       "label": "low",
+       "occurrence": 1,
+       "score": 20,
+       "severity": 10
+      },
+      "run_cost": 0
+     }
+    },
+    "origin": "event_log",
+    "outside_system": false,
+    "recommendation": {
+     "option": "assist",
+     "reason": "It frees 12.9 of 18.4 hours a month and pays back in 33 months, and a person still reviews each result."
+    },
+    "rework_rate_record": 0.0,
+    "role": "Buyer",
+    "runs_per_month": 120.0,
+    "score": 60,
+    "shadow_run": null,
+    "single_person": false,
+    "system": "ERP",
+    "time": {
+     "logged": null,
+     "logged_runs": 0,
+     "minutes": 9.2,
+     "source": "timed",
+     "stated": 10.0,
+     "timed": 9.2,
+     "timed_people": 1,
+     "timed_samples": 3
+    },
+    "time_conflicts": []
+   },
+   {
+    "also_called": [],
+    "blast_radius": {
+     "label": "0 tasks, 1 team",
+     "task_count": 0,
+     "tasks": [],
+     "team_count": 1
+    },
+    "department": "Treasury",
+    "exception_rate_reported": 0.0,
+    "frequency": "daily",
+    "hourly_rate": 70.0,
+    "hours_per_month": 32.0,
+    "id": "task:release-payment",
+    "minutes_per_run": 16.0,
+    "name": "Release payment",
+    "options": {
+     "assist": {
+      "build_cost": 10000,
+      "error_cost": null,
+      "hours_freed": 22.4,
+      "key": "assist",
+      "label": "AI-assist with review",
+      "npv": {
+       "12": 3285,
+       "24": 15312,
+       "36": 26198
+      },
+      "payback_months": 9,
+      "risk": {
+       "detection": 5,
+       "label": "low",
+       "occurrence": 1,
+       "score": 25,
+       "severity": 5
+      },
+      "run_cost": 400
+     },
+     "full": {
+      "build_cost": 24000,
+      "error_cost": null,
+      "hours_freed": 28.8,
+      "key": "full",
+      "label": "Fully automate",
+      "npv": {
+       "12": -7894,
+       "24": 6686,
+       "36": 19884
+      },
+      "payback_months": 17,
+      "risk": {
+       "detection": 8,
+       "label": "low",
+       "occurrence": 1,
+       "score": 40,
+       "severity": 5
+      },
+      "run_cost": 600
+     },
+     "leave": {
+      "build_cost": 0,
+      "error_cost": null,
+      "hours_freed": 0.0,
+      "key": "leave",
+      "label": "Leave as is",
+      "npv": {},
+      "payback_months": null,
+      "risk": {
+       "detection": 2,
+       "label": "low",
+       "occurrence": 1,
+       "score": 10,
+       "severity": 5
+      },
+      "run_cost": 0
+     }
+    },
+    "origin": "event_log",
+    "outside_system": false,
+    "recommendation": {
+     "option": "leave",
+     "reason": "A named person has to sign this off, so it stays with a person."
+    },
+    "rework_rate_record": 0.0,
+    "role": "Treasury analyst",
+    "runs_per_month": 120.0,
+    "score": 60,
+    "shadow_run": null,
+    "single_person": true,
+    "system": "Bank portal",
+    "time": {
+     "logged": null,
+     "logged_runs": 0,
+     "minutes": 16.0,
+     "source": "timed",
+     "stated": 10.0,
+     "timed": 16.0,
+     "timed_people": 1,
+     "timed_samples": 3
+    },
+    "time_conflicts": []
+   },
+   {
+    "also_called": [],
+    "blast_radius": {
+     "label": "0 tasks, 1 team",
+     "task_count": 0,
+     "tasks": [],
+     "team_count": 1
+    },
+    "department": "Procurement",
+    "exception_rate_reported": 0.0,
+    "frequency": "weekly",
+    "hourly_rate": 55.0,
+    "hours_per_month": 0.7,
+    "id": "task:answer-mismatch-query",
+    "minutes_per_run": 10.0,
+    "name": "Answer mismatch query",
+    "options": {
+     "assist": {
+      "build_cost": 10000,
+      "error_cost": null,
+      "hours_freed": 0.5,
+      "key": "assist",
+      "label": "AI-assist with review",
+      "npv": {
+       "12": -14237,
+       "24": -18072,
+       "36": -21544
+      },
+      "payback_months": null,
+      "risk": {
+       "detection": 1,
+       "label": "low",
+       "occurrence": 1,
+       "score": 3,
+       "severity": 3
+      },
+      "run_cost": 400
+     },
+     "full": {
+      "build_cost": 24000,
+      "error_cost": null,
+      "hours_freed": 0.6,
+      "key": "full",
+      "label": "Fully automate",
+      "npv": {
+       "12": -30449,
+       "24": -36287,
+       "36": -41572
+      },
+      "payback_months": null,
+      "risk": {
+       "detection": 3,
+       "label": "low",
+       "occurrence": 1,
+       "score": 9,
+       "severity": 3
+      },
+      "run_cost": 600
+     },
+     "leave": {
+      "build_cost": 0,
+      "error_cost": null,
+      "hours_freed": 0.0,
+      "key": "leave",
+      "label": "Leave as is",
+      "npv": {},
+      "payback_months": null,
+      "risk": {
+       "detection": 2,
+       "label": "low",
+       "occurrence": 1,
+       "score": 6,
+       "severity": 3
+      },
+      "run_cost": 0
+     }
+    },
+    "origin": "sop",
+    "outside_system": true,
+    "recommendation": {
+     "option": "leave",
+     "reason": "At 0.7 hours a month it does not pay back the build cost."
+    },
+    "rework_rate_record": null,
+    "role": "Buyer",
+    "runs_per_month": 4.0,
+    "score": 40,
+    "shadow_run": null,
+    "single_person": false,
+    "system": "Chat",
+    "time": {
+     "logged": null,
+     "logged_runs": 0,
+     "minutes": 10.0,
+     "source": "stated",
+     "stated": 10.0,
+     "timed": null,
+     "timed_people": 0,
+     "timed_samples": 0
+    },
+    "time_conflicts": []
+   },
+   {
+    "also_called": [],
+    "blast_radius": {
+     "label": "1 task, 2 teams",
+     "task_count": 1,
+     "tasks": [
+      "Release payment"
+     ],
+     "team_count": 2
+    },
+    "department": "Finance",
+    "exception_rate_reported": 0.0,
+    "frequency": "daily",
+    "hourly_rate": 90.0,
+    "hours_per_month": 4.2,
+    "id": "task:approve-payment-run",
+    "minutes_per_run": 2.1,
+    "name": "Approve payment run",
+    "options": {
+     "assist": {
+      "build_cost": 10000,
+      "error_cost": null,
+      "hours_freed": 2.9,
+      "key": "assist",
+      "label": "AI-assist with review",
+      "npv": {
+       "12": -11581,
+       "24": -13012,
+       "36": -14308
+      },
+      "payback_months": null,
+      "risk": {
+       "detection": 5,
+       "label": "low",
+       "occurrence": 1,
+       "score": 35,
+       "severity": 7
+      },
+      "run_cost": 400
+     },
+     "full": {
+      "build_cost": 24000,
+      "error_cost": null,
+      "hours_freed": 3.8,
+      "key": "full",
+      "label": "Fully automate",
+      "npv": {
+       "12": -26935,
+       "24": -29591,
+       "36": -31996
+      },
+      "payback_months": null,
+      "risk": {
+       "detection": 8,
+       "label": "low",
+       "occurrence": 1,
+       "score": 56,
+       "severity": 7
+      },
+      "run_cost": 600
+     },
+     "leave": {
+      "build_cost": 0,
+      "error_cost": null,
+      "hours_freed": 0.0,
+      "key": "leave",
+      "label": "Leave as is",
+      "npv": {},
+      "payback_months": null,
+      "risk": {
+       "detection": 2,
+       "label": "low",
+       "occurrence": 1,
+       "score": 14,
+       "severity": 7
+      },
+      "run_cost": 0
+     }
+    },
+    "origin": "event_log",
+    "outside_system": false,
+    "recommendation": {
+     "option": "leave",
+     "reason": "A named person has to sign this off, so it stays with a person."
+    },
+    "rework_rate_record": 0.0,
+    "role": "Finance manager",
+    "runs_per_month": 120.0,
+    "score": 20,
+    "shadow_run": null,
+    "single_person": true,
+    "system": "ERP",
+    "time": {
+     "logged": 2.1,
+     "logged_runs": 120,
+     "minutes": 2.1,
+     "source": "log",
+     "stated": 3.0,
+     "timed": null,
+     "timed_people": 0,
+     "timed_samples": 0
+    },
+    "time_conflicts": []
+   },
+   {
+    "also_called": [],
+    "blast_radius": {
+     "label": "4 tasks, 3 teams",
+     "task_count": 4,
+     "tasks": [
+      "Approve payment run",
+      "Match invoice to PO",
+      "Receive invoice",
+      "Release payment"
+     ],
+     "team_count": 3
+    },
+    "department": "Procurement",
+    "exception_rate_reported": 0.0,
+    "frequency": "daily",
+    "hourly_rate": 85.0,
+    "hours_per_month": 6.0,
+    "id": "task:approve-purchase-order",
+    "minutes_per_run": 3.0,
+    "name": "Approve purchase order",
+    "options": {
+     "assist": {
+      "build_cost": 10000,
+      "error_cost": null,
+      "hours_freed": 4.2,
+      "key": "assist",
+      "label": "AI-assist with review",
+      "npv": {
+       "12": -10489,
+       "24": -10932,
+       "36": -11333
+      },
+      "payback_months": null,
+      "risk": {
+       "detection": 5,
+       "label": "low",
+       "occurrence": 1,
+       "score": 50,
+       "severity": 10
+      },
+      "run_cost": 400
+     },
+     "full": {
+      "build_cost": 24000,
+      "error_cost": null,
+      "hours_freed": 5.4,
+      "key": "full",
+      "label": "Fully automate",
+      "npv": {
+       "12": -25604,
+       "24": -27056,
+       "36": -28370
+      },
+      "payback_months": null,
+      "risk": {
+       "detection": 8,
+       "label": "medium",
+       "occurrence": 1,
+       "score": 80,
+       "severity": 10
+      },
+      "run_cost": 600
+     },
+     "leave": {
+      "build_cost": 0,
+      "error_cost": null,
+      "hours_freed": 0.0,
+      "key": "leave",
+      "label": "Leave as is",
+      "npv": {},
+      "payback_months": null,
+      "risk": {
+       "detection": 2,
+       "label": "low",
+       "occurrence": 1,
+       "score": 20,
+       "severity": 10
+      },
+      "run_cost": 0
+     }
+    },
+    "origin": "event_log",
+    "outside_system": false,
+    "recommendation": {
+     "option": "leave",
+     "reason": "A named person has to sign this off, so it stays with a person."
+    },
+    "rework_rate_record": 0.0,
+    "role": "Procurement manager",
+    "runs_per_month": 120.0,
+    "score": 20,
+    "shadow_run": null,
+    "single_person": true,
+    "system": "ERP",
+    "time": {
+     "logged": null,
+     "logged_runs": 0,
+     "minutes": 3.0,
+     "source": "stated",
+     "stated": 3.0,
+     "timed": null,
+     "timed_people": 0,
+     "timed_samples": 0
+    },
+    "time_conflicts": []
+   }
+  ]
+ },
+ "process_map": {
+  "handoffs": [
+   {
+    "cross_team": false,
+    "from": "Raise purchase order",
+    "from_department": "Procurement",
+    "how_we_know": "Seen in the system log",
+    "status": "record",
+    "to": "Approve purchase order",
+    "to_department": "Procurement"
+   },
+   {
+    "cross_team": true,
+    "from": "Approve purchase order",
+    "from_department": "Procurement",
+    "how_we_know": "Seen in the system log",
+    "status": "record",
+    "to": "Receive invoice",
+    "to_department": "Finance"
+   },
+   {
+    "cross_team": false,
+    "from": "Receive invoice",
+    "from_department": "Finance",
+    "how_we_know": "Seen in the system log",
+    "status": "record",
+    "to": "Match invoice to PO",
+    "to_department": "Finance"
+   },
+   {
+    "cross_team": false,
+    "from": "Match invoice to PO",
+    "from_department": "Finance",
+    "how_we_know": "Seen in the system log",
+    "status": "record",
+    "to": "Approve payment run",
+    "to_department": "Finance"
+   },
+   {
+    "cross_team": true,
+    "from": "Approve payment run",
+    "from_department": "Finance",
+    "how_we_know": "Seen in the system log",
+    "status": "record",
+    "to": "Release payment",
+    "to_department": "Treasury"
+   },
+   {
+    "cross_team": true,
+    "from": "Send approved PO list",
+    "from_department": "Procurement",
+    "how_we_know": "Both sides answered",
+    "status": "confirmed",
+    "to": "Match invoice to PO",
+    "to_department": "Finance"
+   },
+   {
+    "cross_team": true,
+    "from": "Answer mismatch query",
+    "from_department": "Procurement",
+    "how_we_know": "The two sides disagree",
+    "status": "disputed",
+    "to": "Match invoice to PO",
+    "to_department": "Finance"
+   },
+   {
+    "cross_team": true,
+    "from": "Reconcile bank statement",
+    "from_department": "Treasury",
+    "how_we_know": "One side answered, the other has a card waiting",
+    "status": "one_side",
+    "to": "Approve payment run",
+    "to_department": "Finance"
+   }
+  ],
+  "lanes": [
+   {
+    "department": "Procurement",
+    "tasks": [
+     {
+      "added_by_person": false,
+      "also_called": [],
+      "follows_previous": false,
+      "frequency": "daily",
+      "id": "task:raise-purchase-order",
+      "level": 0,
+      "name": "Raise purchase order",
+      "outside_system": false,
+      "role": "Buyer",
+      "single_person": false,
+      "system": "ERP",
+      "top_candidate": false
+     },
+     {
+      "added_by_person": false,
+      "also_called": [],
+      "follows_previous": true,
+      "frequency": "daily",
+      "id": "task:approve-purchase-order",
+      "level": 1,
+      "name": "Approve purchase order",
+      "outside_system": false,
+      "role": "Procurement manager",
+      "single_person": true,
+      "system": "ERP",
+      "top_candidate": false
+     },
+     {
+      "added_by_person": false,
+      "also_called": [],
+      "follows_previous": false,
+      "frequency": "weekly",
+      "id": "task:answer-mismatch-query",
+      "level": 0,
+      "name": "Answer mismatch query",
+      "outside_system": true,
+      "role": "Buyer",
+      "single_person": false,
+      "system": "Chat",
+      "top_candidate": false
+     },
+     {
+      "added_by_person": false,
+      "also_called": [],
+      "follows_previous": false,
+      "frequency": "weekly",
+      "id": "task:send-approved-po-list",
+      "level": 0,
+      "name": "Send approved PO list",
+      "outside_system": true,
+      "role": "Buyer",
+      "single_person": false,
+      "system": "Email",
+      "top_candidate": false
+     }
+    ]
+   },
+   {
+    "department": "Finance",
+    "tasks": [
+     {
+      "added_by_person": false,
+      "also_called": [],
+      "follows_previous": false,
+      "frequency": "daily",
+      "id": "task:receive-invoice",
+      "level": 2,
+      "name": "Receive invoice",
+      "outside_system": false,
+      "role": "AP specialist",
+      "single_person": false,
+      "system": "ERP",
+      "top_candidate": false
+     },
+     {
+      "added_by_person": false,
+      "also_called": [],
+      "follows_previous": true,
+      "frequency": "daily",
+      "id": "task:match-invoice-to-po",
+      "level": 3,
+      "name": "Match invoice to PO",
+      "outside_system": false,
+      "role": "AP specialist",
+      "single_person": false,
+      "system": "ERP",
+      "top_candidate": true
+     },
+     {
+      "added_by_person": false,
+      "also_called": [],
+      "follows_previous": true,
+      "frequency": "daily",
+      "id": "task:approve-payment-run",
+      "level": 4,
+      "name": "Approve payment run",
+      "outside_system": false,
+      "role": "Finance manager",
+      "single_person": true,
+      "system": "ERP",
+      "top_candidate": false
+     }
+    ]
+   },
+   {
+    "department": "Treasury",
+    "tasks": [
+     {
+      "added_by_person": false,
+      "also_called": [],
+      "follows_previous": false,
+      "frequency": "monthly",
+      "id": "task:reconcile-bank-statement",
+      "level": 0,
+      "name": "Reconcile bank statement",
+      "outside_system": false,
+      "role": "Treasury analyst",
+      "single_person": true,
+      "system": "ERP",
+      "top_candidate": false
+     },
+     {
+      "added_by_person": false,
+      "also_called": [],
+      "follows_previous": false,
+      "frequency": "daily",
+      "id": "task:release-payment",
+      "level": 5,
+      "name": "Release payment",
+      "outside_system": false,
+      "role": "Treasury analyst",
+      "single_person": true,
+      "system": "Bank portal",
+      "top_candidate": false
+     }
+    ]
+   }
+  ],
+  "same_names": [],
+  "stats": {
+   "cross_team_handoffs": 5,
+   "cross_team_settled": 3,
+   "disputed": 1,
+   "people_answering": 6,
+   "people_total": 7,
+   "tasks_mapped": 9
+  }
+ }
+}

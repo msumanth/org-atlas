@@ -2,12 +2,12 @@
 
 A system that maps how work actually gets done across an organization into a knowledge graph, then uses that graph to say what AI can automate, at what cost, and at what risk.
 
-**Version 0.7.0.** Built for a first pilot, not yet piloted. It runs end to end on invented sample data, and can import a real process from CSV exports. Every cost and risk figure rests on assumptions that start as placeholders (editable in the app), and nothing has been tried in a real organization.
+**Version 0.8.0.** Built for a first pilot, not yet piloted. It runs end to end on invented sample data, and can import a real process from CSV exports. Every cost and risk figure rests on assumptions that start as placeholders (editable in the app), and nothing has been tried in a real organization.
 
 ## How it works
 
 1. **Seed** a graph of roles, tasks and systems from existing records (an event log, an org chart, written procedures, loaded cost per role).
-2. **Ask** people short swipe-style questions, mostly yes or no, to confirm what the records suggest and fill the gaps. Each answer writes one thing to the graph. A handoff one person reports becomes a question for the person on the other side.
+2. **Ask** people short swipe-style questions, mostly yes or no, to confirm what the records suggest and fill the gaps. Each answer writes one thing to the graph. A handoff one person reports becomes a question for the person on the other side. The same cards collect what each task needs and produces, who signs it off and up to what amount, and who answers for it.
 3. **Score** every task for automation potential, cost and risk, and roll tasks up to roles.
 4. **Recommend** in 1-3-1 form: one problem, three options, one recommendation.
 

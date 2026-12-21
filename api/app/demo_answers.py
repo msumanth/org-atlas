@@ -12,9 +12,10 @@ import sys
 
 from sqlalchemy import select
 
-from . import cards
+from . import cards, things
 from .db import SessionLocal
 from .models import Person
+from .seed_import import slug
 
 NEXT_STEP = {
     "Send approved PO list": "task:match-invoice-to-po",
@@ -43,6 +44,46 @@ RUBRIC = {
 TIMED = {
     ("priya", "Raise purchase order"): [8.5, 11.0, 9.2],
     ("sam", "Release payment"): [14.0, 17.5, 16.0],
+}
+# What each task needs before it can start and what is new or changed when it is done. Anything
+# else the feed suggests gets a no. "PO" and "Purchase order" are agreed to be one thing.
+NEEDS = {
+    "Approve purchase order": {"Purchase order"},
+    "Match invoice to PO": {"Invoice", "PO", "Purchase order", "Approved PO list"},
+    "Approve payment run": {"Payment run", "Invoice"},
+    "Release payment": {"Payment run"},
+    "Answer mismatch query": {"Mismatch query"},
+    "Reconcile bank statement": {"Bank statement"},
+}
+PRODUCES = {
+    "Raise purchase order": {"Purchase order"},
+    "Approve purchase order": {"Purchase order"},
+    "Receive invoice": {"Invoice"},
+    "Match invoice to PO": {"Invoice"},
+    "Approve payment run": {"Payment run"},
+    "Release payment": {"Payment"},
+    "Send approved PO list": {"Approved PO list"},
+}
+# One answer two colleagues give differently, so a disputed thing shows up.
+DISAGREES = ("chen", "needs", "Match invoice to PO", "Approved PO list")
+# The one thing somebody types, because nothing suggested fits.
+TYPED = {("priya", "name_need", "Raise purchase order"): "Purchase request"}
+# Who signs off the three tasks that need it. Two managers name their own role, which settles it.
+# The treasury analyst names the finance manager, who never gets to that card: one sign-off left
+# waiting on purpose. One approver has a limit and names who signs off above it; that role agrees
+# and has no limit of its own.
+SIGNS_OFF = {"Approve purchase order": "Procurement manager", "Approve payment run": "Finance manager",
+             "Release payment": "Finance manager"}
+LIMITS = {("maria", "Approve purchase order"): 10000}
+ABOVE = {("maria", "Approve purchase order"): "Finance manager"}
+# The role that answers for each task today. Buyers and AP specialists name their manager, who
+# agrees. The treasury analyst names the finance manager, who never gets to those cards.
+ANSWERS_FOR = {
+    "Raise purchase order": "Procurement manager", "Send approved PO list": "Procurement manager",
+    "Answer mismatch query": "Procurement manager", "Approve purchase order": "Procurement manager",
+    "Receive invoice": "Finance manager", "Match invoice to PO": "Finance manager",
+    "Approve payment run": "Finance manager", "Release payment": "Finance manager",
+    "Reconcile bank statement": "Finance manager",
 }
 RUBRIC_ORDER = ["structured_inputs", "explicit_rules", "needs_judgment", "sign_off_required", "error_tolerant"]
 STOP = object()
@@ -80,6 +121,32 @@ def choose(person: Person, card: cards.Card, names: dict[str, str]):
         return card.options[0]["value"]
     if rule == "merge":
         return False
+    if rule in ("needs", "produces"):
+        if (person.id, rule, task) == DISAGREES[:3] and rest[1] == things.thing_id(DISAGREES[3]):
+            return False
+        return rest[1] in {things.thing_id(name) for name in (NEEDS if rule == "needs" else PRODUCES).get(task, ())}
+    if rule in ("name_need", "name_output"):
+        return TYPED.get((person.id, rule, task))  # None is "Nothing else"
+    if rule == "same_thing":
+        return True
+    if rule.startswith("signoff_") or rule == "waits":
+        task = names.get(rest[0].replace("decision:", "task:", 1), "")  # the task the sign-off belongs to
+    if rule == "signoff_who":
+        return slug("role", SIGNS_OFF[task])
+    if rule == "signoff_confirm":
+        return True
+    if rule == "signoff_limit":
+        return (person.id, task) in LIMITS
+    if rule == "signoff_amount":
+        return LIMITS[(person.id, task)]
+    if rule == "signoff_above":
+        return slug("role", ABOVE[(person.id, task)])
+    if rule == "waits":
+        return True
+    if rule == "answers_for":
+        return slug("role", ANSWERS_FOR[task])
+    if rule == "answers_for_confirm":
+        return True
     return STOP
 
 

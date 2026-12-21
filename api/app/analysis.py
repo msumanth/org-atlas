@@ -385,22 +385,26 @@ def process_map(g: Graph, people_answering: int, a: dict | None = None, shadows:
             "how_we_know": how[h.status],
             "cross_team": src_dept != dst_dept,
         })
-    same_names = [{
-        "a": g.nodes[e.src].name,
-        "b": g.nodes[e.dst].name,
-        "a_id": e.src,
-        "b_id": e.dst,
-        "merged": e.status == "confirmed",
-        "status": "Separated again by an administrator" if e.props.get("separated_by")
-        else {"confirmed": "Same work, shown as one", "disputed": "People disagree, kept apart",
-              "one_side": "Waiting on the other team"}[e.status],
-    } for e in g.edges_of("same_as")]
+    def pairs(kind: str, merged: str, waiting: str) -> list[dict]:
+        return [{
+            "a": g.nodes[e.src].name,
+            "b": g.nodes[e.dst].name,
+            "a_id": e.src,
+            "b_id": e.dst,
+            "merged": e.status == "confirmed",
+            "status": "Separated again by an administrator" if e.props.get("separated_by")
+            else {"confirmed": merged, "disputed": "People disagree, kept apart", "one_side": waiting}[e.status],
+        } for e in g.edges_of("same_as") if g.nodes[e.src].type == kind]
+
+    same_names = pairs("task", "Same work, shown as one", "Waiting on the other team")
+    same_things = pairs("artifact", "Same thing, shown as one", "Waiting on a second person")
     cross = [h for h in handoffs if h["cross_team"]]
 
     return {
         "lanes": [{"department": d, "tasks": tasks} for d, tasks in ordered],
         "handoffs": handoffs,
         "same_names": same_names,
+        "same_things": same_things,
         "stats": {
             "tasks_mapped": len(analysed),
             "cross_team_handoffs": len(cross),

@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
-from . import ai, analysis, assumptions, cards
+from . import ai, analysis, assumptions, cards, signoff
 from .graph import Graph
 from .settings import get_setting, set_setting
 
@@ -250,6 +250,7 @@ def draft_spec(session: Session, task_id: str) -> dict:
         "work_arrives_from": [g.nodes[h.src].name for h in g.handoffs_in(task_id) if h.status != "disputed"],
         "work_goes_to": [g.nodes[h.dst].name for h in g.handoffs_out(task_id) if h.status != "disputed"],
         "if_it_fails_it_reaches": a["blast_radius"]["tasks"],
+        **signoff.for_outline(g, task_id),
         "recommended_option": assumptions.OPTION_LABELS[option] if option else None,
         "why": a["recommendation"]["reason"],
     })

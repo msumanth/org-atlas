@@ -10,6 +10,21 @@ created: 2026-12-01
 
 Newest first. Each entry: what was decided, and why.
 
+## 2026-12-21
+
+- **Direction: finish the map, then serve it to agents.** Out of three ways to take Org Atlas toward an ontology, this one comes first; connecting to where the data lives and letting agents do the work come after. See [[Ontology]].
+- **Eighth phase: things and sign-offs.** What tasks need and produce, who signs off and up to what amount, who answers for a task, and a time on every fact. See [[Things and Sign-offs]].
+- **Approvals stay tasks, with a Decision beside each.** The Decision is made by the system while the task's sign-off answer is yes, and switched off, not deleted, when it is not.
+- **Things are suggested and voted on, not typed.** Typing is the fallback when no suggestion fits.
+- **A fact about a task is agreed when two people who do it say yes, or the only one does.** A yes and a no is disputed, even two against one.
+- **A role is agreed when someone who holds it says yes.** This goes for who signs off and for who answers.
+- **A limit is an exact amount.** Two different amounts leave it disputed and no amount is given out.
+- **"Who answers for it" asks about today**, never about what happens after automation.
+- **Old facts are flagged, not asked again.** 180 days to start, editable.
+- **The first yes to a new thing is the second card that makes two writes** (the thing and the edge to it), beside adding a task.
+- **No time is made up.** Facts written before this version have no dates.
+- **The graph stays in PostgreSQL** for the next phase too.
+
 ## 2026-12-07
 
 - **Seventh phase: time checks.** Start times from the log, a workload check, and a timer card. See [[Time Checks]].

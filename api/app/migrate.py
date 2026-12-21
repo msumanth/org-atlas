@@ -23,3 +23,18 @@ def migrate() -> None:
     with engine.begin() as connection:
         for statement in STATEMENTS:
             connection.execute(text(statement))
+    _backfill()
+
+
+def _backfill() -> None:
+    """What a newer version derives from answers that an older one only stored.
+
+    0.8.0: a Decision beside every task whose sign-off answer is already settled as yes. Department
+    nodes are not made here; they come with the next import."""
+    from . import signoff
+    from .db import SessionLocal
+    from .graph import Graph
+
+    with SessionLocal() as session:
+        signoff.sync(session, Graph(session))
+        session.commit()

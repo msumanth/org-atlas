@@ -810,6 +810,8 @@ def _write_merge(session, g, person, parts, value) -> str:
     edge.status = same_as_status(g, first, second, votes)
     if edge.status == "confirmed":
         edge.confirmed_by = person.id
+        session.flush()
+        signoff.sync(session, Graph(session))  # two names, one task now: one sign-off between them
     wording = {"confirmed": "now shown as one", "disputed": "kept apart", "one_side": "waiting on the other team"}
     return f"same-as: {g.nodes[first].name} and {g.nodes[second].name} ({wording[edge.status]})"
 

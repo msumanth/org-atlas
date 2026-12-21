@@ -31,13 +31,22 @@ def decision_id(task_id: str) -> str:
     return "decision:" + task_id.split(":", 1)[1]
 
 
-def decision_of(g: Graph, task_id: str, active_only: bool = True) -> Node | None:
-    """The Decision beside this task, under any of the task's names."""
+def decisions_of(g: Graph, task_id: str) -> list[Node]:
+    """Every Decision beside this task under any of its names, the standing name's first.
+
+    Two names for one task can each have brought a Decision. They are one sign-off: the first
+    stands for all of them, and what people said on the others is read through it."""
     members = g.members(task_id)
-    found = sorted((n for n in g.nodes.values() if n.type == "decision" and n.props.get("task") in members),
-                   key=lambda n: members.index(n.props["task"]))
-    found = [n for n in found if n.props.get("active")] if active_only else found
-    return found[0] if found else None
+    return sorted((n for n in g.nodes.values() if n.type == "decision" and n.props.get("task") in members),
+                  key=lambda n: (members.index(n.props["task"]), n.id))
+
+
+def decision_of(g: Graph, task_id: str, active_only: bool = True) -> Node | None:
+    """The Decision that stands for this task's sign-off."""
+    found = decisions_of(g, task_id)
+    if not found or (active_only and not found[0].props.get("active")):
+        return None
+    return found[0]
 
 
 def decisions(g: Graph) -> list[Node]:
@@ -53,10 +62,8 @@ def sync(session: Session, g: Graph) -> None:
     """Make the Decisions match the tasks' sign-off answers. Safe to call at any time."""
     for task in g.tasks():
         wanted = g.props(task.id).get("sign_off_required") is True
-        decision = decision_of(g, task.id, active_only=False)
-        if decision is None:
-            if not wanted:
-                continue
+        found = decisions_of(g, task.id)
+        if not found and wanted:
             decision = Node(id=decision_id(task.id), type="decision", name=f"Sign-off on {task.name}",
                             props={"task": task.id, "active": True})
             session.add(decision)
@@ -65,25 +72,52 @@ def sync(session: Session, g: Graph) -> None:
             gate = Edge(type="gates", src=decision.id, dst=task.id, props={"own": True}, source="answer", status="confirmed")
             session.add(gate)
             g.edges.append(gate)
-        elif bool(decision.props.get("active")) != wanted:
-            decision.props = {**decision.props, "active": wanted}
+        for place, decision in enumerate(found):
+            active = wanted and place == 0  # one sign-off per task, however many names the task has
+            if bool(decision.props.get("active")) != active:
+                decision.props = {**decision.props, "active": active}
 
 
 # --- a role named for something, and confirmed by the role ------------------------------------
+def _same_target(g: Graph, kind: str, target_id: str) -> list[str]:
+    """The target under every name it has: a task's names, or the Decisions of a task's names."""
+    if kind == "approves":
+        target = g.nodes.get(target_id)
+        return [d.id for d in decisions_of(g, target.props["task"])] if target is not None else [target_id]
+    return g.members(target_id)
+
+
+def _preferred(edge: Edge, target_id: str) -> tuple:
+    return (edge.dst == target_id, STATUS_RANK[edge.status], -(edge.id or 0))
+
+
 def role_edge(g: Graph, kind: str, role_id: str, target_id: str) -> Edge | None:
-    return next((e for e in g.edges_of(kind) if (e.src, e.dst) == (role_id, target_id)), None)
+    """This role's edge to the target, under whichever of the target's names it was said."""
+    targets = _same_target(g, kind, target_id)
+    found = [e for e in g.edges_of(kind) if e.src == role_id and e.dst in targets]
+    return max(found, key=lambda e: _preferred(e, target_id)) if found else None
 
 
 def role_edges(g: Graph, kind: str, target_id: str) -> list[Edge]:
-    return sorted((e for e in g.edges_of(kind) if e.dst == target_id), key=lambda e: (e.props.get("above") is not None, e.id or 0))
+    """One edge per role named for the target, counting every name the target has."""
+    targets = _same_target(g, kind, target_id)
+    best: dict[str, Edge] = {}
+    for e in g.edges_of(kind):
+        if e.dst in targets and (e.src not in best or _preferred(e, target_id) > _preferred(best[e.src], target_id)):
+            best[e.src] = e
+    return sorted(best.values(), key=lambda e: (e.props.get("above") is not None, e.id or 0))
 
 
 def _role_status(edge: Edge) -> str | None:
-    """Agreed when someone in the role says yes and nobody in it says no. None: nobody says anything any more."""
+    """Agreed when someone in the role says yes and nobody in it says no.
+
+    None when nobody names the role any more and nobody in it says yes: then nothing holds the edge up."""
     answers = edge.props.get("answers", {})
-    if answers:
+    if any(answers.values()):
         return "confirmed" if all(answers.values()) else "disputed"
-    return "one_side" if edge.props.get("named_by") else None
+    if not edge.props.get("named_by"):
+        return None
+    return "disputed" if answers else "one_side"
 
 
 def name_role(session: Session, g: Graph, person: Person, kind: str, role_id: str, target_id: str,
@@ -188,13 +222,15 @@ def of_task(g: Graph, task_id: str, a: dict | None = None) -> dict:
             "limit_status": e.props.get("limit_status"),
             "above": g.nodes[e.props["above"]].name if e.props.get("above") in g.nodes else None,
         } for e in role_edges(g, "approves", decision.id)]}
-    waits = []
+    waits: dict[str, Edge] = {}
     for e in things.task_edges(g, "gates", task_id):
-        other = g.nodes[e.src]
-        if e.props.get("own") or not other.props.get("active"):
+        if e.props.get("own"):
             continue
-        waits.append({"decision": other.id, "task": task_of(g, other).name, **things.fact(e, a)})
-    return {"sign_off": sign_off, "waits_for": sorted(waits, key=lambda w: w["task"])}
+        standing = decisions_of(g, g.nodes[e.src].props["task"])[0]
+        if standing.props.get("active") and (standing.id not in waits or STATUS_RANK[e.status] > STATUS_RANK[waits[standing.id].status]):
+            waits[standing.id] = e
+    waits_for = [{"decision": d, "task": task_of(g, g.nodes[d]).name, **things.fact(e, a)} for d, e in waits.items()]
+    return {"sign_off": sign_off, "waits_for": sorted(waits_for, key=lambda w: w["task"])}
 
 
 def approver_for(g: Graph, task_id: str, amount: float | None = None) -> dict:

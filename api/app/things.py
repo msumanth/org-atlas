@@ -193,10 +193,14 @@ def cast(session: Session, g: Graph, person: Person, rel: str, task_id: str, oth
 
 
 def _settle(session: Session, g: Graph, rel: str, task_id: str, other_id: str, all_votes: dict[str, bool],
-            person: Person | None = None, name: str | None = None, origin: str = "suggested") -> Edge | None:
-    """Make the stored edge match the votes: there while somebody says yes, gone otherwise."""
+            person: Person | None = None, name: str | None = None, origin: str = "suggested",
+            known: Edge | None = None) -> Edge | None:
+    """Make the stored edge match the votes: there while somebody says yes, gone otherwise.
+
+    `known`: the stored edge these votes came from. Without it the edge is looked up, which across
+    two names for one task can find a different edge than the one whose votes were read."""
     key = f"{rel}|{other_id}"
-    edge = edge_of(g, rel, task_id, other_id)
+    edge = known if known is not None else edge_of(g, rel, task_id, other_id)
     status = vote_status(g, task_id, all_votes)
     if status is None:
         if edge is not None:
@@ -334,7 +338,7 @@ def forget(session: Session, g: Graph, pid: str) -> int:
                 g.edges.remove(edge)
         else:
             task_id, other_id = (edge.dst, edge.src) if edge.type == "gates" else (edge.src, edge.dst)
-            _settle(session, g, edge.type, task_id, other_id, left)
+            _settle(session, g, edge.type, task_id, other_id, left, known=edge)
     for node in g.nodes.values():
         if node.type == "task" and any(pid in people for people in node.props.get(DECLINED, {}).values()):
             touched += 1

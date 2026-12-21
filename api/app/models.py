@@ -9,6 +9,8 @@ Every node and edge carries when it was first written and last changed, and
 an edge also when it was last agreed. Rows written before those columns
 existed keep them empty: no time is made up.
 """
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 
 from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint, event, func
@@ -73,11 +75,37 @@ class Edge(Base):
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # last agreed
 
 
+_housekeeping: ContextVar[bool] = ContextVar("housekeeping", default=False)
+
+
 @event.listens_for(Edge.status, "set")
 def _stamp_agreement(edge: Edge, value: str, _old, _initiator) -> None:
     """Every time an edge is set to confirmed, by whichever card, note when."""
-    if value == "confirmed":
+    if value == "confirmed" and not _housekeeping.get():
         edge.confirmed_at = now()
+
+
+def _keep_last_changed(_mapper, _connection, row) -> None:
+    """During housekeeping, write "last changed" back as it is, so the column's on-update does not fire."""
+    if _housekeeping.get():
+        row.updated_at = type(row).__table__.c.updated_at
+
+
+event.listen(Node, "before_update", _keep_last_changed)
+event.listen(Edge, "before_update", _keep_last_changed)
+
+
+@contextmanager
+def no_new_dates(session):
+    """For changes that are not something anyone said, such as taking a person's answers out.
+
+    Inside, no fact's "last agreed" or "last changed" moves: what is left is as old as it was."""
+    token = _housekeeping.set(True)
+    try:
+        yield
+        session.flush()
+    finally:
+        _housekeeping.reset(token)
 
 
 class Person(Base):

@@ -21,7 +21,7 @@ created: 2026-12-01
 
 | Version | Phase | What it added | Tests | Notes |
 | --- | --- | --- | --- | --- |
-| 0.8.0 | Things and sign-offs | What tasks need and produce, who signs off and up to what amount, who answers for a task, a time on every fact | 121 | [[Things and Sign-offs]] |
+| 0.8.0 | Things and sign-offs | What tasks need and produce, who signs off and up to what amount, who answers for a task, a time on every fact | 129 | [[Things and Sign-offs]] |
 | 0.7.0 | Time checks | Time measured from the log, a workload check, a timer card in the feed | 76 | [[Time Checks]] |
 | 0.6.0 | Pilot hardening | Named administrators, change log, import update, undo a merge, one person's data, HTTPS setup | 63 | [[Pilot Hardening]] |
 | 0.5.0 | Validation and reports | The five checks made real, process guide, Markdown reports | 53 | [[Validation and Reports]] |
@@ -114,7 +114,7 @@ The first half of the design in [[Ontology]]: the facts an agent would need befo
 
 ## Where 0.8.0 stands
 
-**Works, on invented sample data:** the whole loop from records to a 1-3-1 recommendation, the feed, sign-in, import, the checks, the reports, and the administration pages. 121 automated tests pass against PostgreSQL 16, and each phase's screens were driven in a real browser.
+**Works, on invented sample data:** the whole loop from records to a 1-3-1 recommendation, the feed, sign-in, import, the checks, the reports, and the administration pages. 129 automated tests pass against PostgreSQL 16, and each phase's screens were driven in a real browser.
 
 **Not yet run or verified:**
 

@@ -611,6 +611,8 @@ def admin_separate(body: PairIn, who: SessionToken = Depends(auth.require_admin)
     edge.status = "disputed"
     edge.props = {**edge.props, "separated_by": audit.actor_of(who)}
     session.commit()
+    signoff.sync(session, Graph(session))  # two tasks again: each has its own sign-off, or none
+    session.commit()
     names = [session.get(Node, first).name, session.get(Node, second).name]
     audit.record(session, who, "separated two merged names", names=names)
     return {"ok": True}

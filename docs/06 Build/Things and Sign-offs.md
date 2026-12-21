@@ -58,7 +58,9 @@ The number card is a new kind. It reads `10000`, `10,000`, `10 000`, `10.000` an
 - **A Decision is switched off, never deleted,** when its task stops needing sign-off. It leaves every page and no card asks about it. It comes back with everything people said if the answer turns to yes again.
 - **Two names for one thing are folded when read,** exactly as two names for one task are. An administrator can separate them on the process map.
 - **Order.** The two "your role" confirmation cards rank just under handoff confirmations, because someone is waiting. Everything else ranks under the scoring cards, with a lift for tasks that already have a recommendation to automate.
-- **Forgetting a person** takes their votes, the roles they named and their limits out, and works every status out again. An update import keeps all of it.
+- **Forgetting a person** takes their votes, the roles they named and their limits out, and works every status out again. A role nobody names any more and nobody in it agrees to goes. No date moves: what is left is as old as it was. An update import keeps all of it.
+- **Two names for one task share one sign-off.** If each name had brought its own Decision, the first stands for both and what was said on the other is read through it. Separating the tasks gives each its own back.
+- **A database from 0.7.0** gets its Decisions when 0.8.0 first starts, from the sign-off answers already there. Its department nodes come with the next import.
 
 ## What people see
 
@@ -104,7 +106,8 @@ A test runs all eighteen and checks the answers to 13 to 18 against the sample.
 
 ## How it was checked
 
-- 121 automated tests pass against PostgreSQL 16, 45 of them new. The 76 from 0.7.0 pass unedited.
+- 129 automated tests pass against PostgreSQL 16, 53 of them new. The 76 from 0.7.0 pass unedited.
+- A second reader went through the whole change, found five corner cases (upgrading from 0.7.0, two in forgetting, merged tasks with two sign-offs, dates moving on a forget), and each was fixed with a test that failed first.
 - The web app type-checks and builds.
 - The task page, the Assumptions page and the amount card were opened in a real browser against the sample, and an amount typed as "10,000" was saved and said back.
 
@@ -115,6 +118,11 @@ A test runs all eighteen and checks the answers to 13 to 18 against the sample.
 - **Old facts are flagged, not asked again.**
 - **No language model suggests things.** Suggestions come from names and neighbours only.
 - **One approver level at a time.** While a named approver stands, colleagues are not asked for another role at the same level.
-- **Merging two tasks or separating them does not re-check which Decisions are switched on** until the next sign-off answer. Reading follows the merge either way.
+- **A limit only one of several approvers has given reads as settled** on the task page and to the outline. The edge holds that it is one-sided; the page does not say so yet. This has to be closed before agents are given limits.
+- **Suggesting same-thing pairs compares every thing with every other** each time a deck is built. Fine for one process; at several hundred things it would be felt.
+- **Thing names are matched on Latin letters and digits.** Names in other scripts are refused or can collide.
+- **A moved role keeps its old department node** after an update import, beside the new one. The department text is right.
+- **Some new cards can come a card or two before a scoring card** on a task with much downstream, because the lift for downstream work is added to both.
+- **An answer cannot be corrected**, here as elsewhere in the feed. A mistyped amount from the only approver stands until they are forgotten and asked again.
 - **A figure typed as `1.234` is read as 1234.** The card says the saved figure back, which is the guard.
 - **Nothing here has been used by real people.** The card counts and the minute or so of extra answering are from the invented sample.

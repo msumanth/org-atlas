@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from . import signoff, things
 from .cards import _majority, longer_than_status, same_as_status
 from .graph import Graph
-from .models import Acknowledgement, Answer, Edge, Invite, Node, Person, SessionToken
+from .models import Acknowledgement, Answer, Edge, Invite, Node, Person, SessionToken, no_new_dates
 
 
 def export_person(session: Session, person: Person) -> dict:
@@ -40,6 +40,12 @@ def export_person(session: Session, person: Person) -> dict:
 
 
 def forget_person(session: Session, person: Person) -> dict:
+    """Take everything one person said out of the map. Nobody said anything new, so no fact's date moves."""
+    with no_new_dates(session):
+        return _forget_person(session, person)
+
+
+def _forget_person(session: Session, person: Person) -> dict:
     pid = person.id
     g = Graph(session)
     touched = 0

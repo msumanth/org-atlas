@@ -33,7 +33,7 @@ See [[First Build#Simplified or missing]].
 - [x] How do people sign in? Personal links for the pilot. See [[Pilot Readiness]].
 - [ ] Who may see the result pages? Administrators only for now. Should respondents see what the system holds about their own work?
 - [x] How does a task get into the graph when no log and no written procedure lists it? People add it through the feed. See [[Smarter Feed]].
-- [ ] Should approvals become Decision nodes now, or stay as tasks until the pilot needs them?
+- [x] Should approvals become Decision nodes now, or stay as tasks until the pilot needs them? Both: the task stays, and a Decision stands beside it. See [[Things and Sign-offs]].
 
 ## Raised by pilot readiness
 

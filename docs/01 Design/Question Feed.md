@@ -18,11 +18,12 @@ How people answer. One card at a time in a scroll, each answerable in under five
 | Yes / no | Swipe left or right | Confirm a fact the records suggest |
 | Single select | Tap one of a few options | Frequency, duration bucket, system used |
 | Pairwise | Tap one of two | "Which takes longer?" Ranks without asking for numbers |
+| Number | Type a figure | A sign-off limit, since 0.8.0. See [[Things and Sign-offs]] |
 | Skip | Swipe up | "Not me" or "don't know"; itself a signal |
 
 ## Each card writes one thing
 
-Every card maps to exactly one write in the [[Graph Model]]. If a question cannot be expressed as one write, it is split into several cards. The built feed has one exception, adding a task nobody had listed; see [[Smarter Feed]].
+Every card maps to exactly one write in the [[Graph Model]]. If a question cannot be expressed as one write, it is split into several cards. The built feed has two exceptions, both for naming something new: adding a task nobody had listed (see [[Smarter Feed]]), and the first yes to a thing nobody has confirmed (see [[Things and Sign-offs]]).
 
 | Card | Graph write |
 | --- | --- |
@@ -32,6 +33,10 @@ Every card maps to exactly one write in the [[Graph Model]]. If a question canno
 | "Which takes longer: A or B?" | relative `duration` on two Tasks |
 | "Is *AP file* the same as *invoice batch*?" | merge two Artifact nodes |
 | "Did this need rework in the last month?" | `exception rate` property on Task |
+| "Do you need the *invoice* before you can start this?" | a vote on a `requires` edge, Task → Artifact |
+| "Who signs off *Release payment*?" (pick a role) | `approves` edge, Role → Decision |
+| "What is that amount?" (a number) | the limit on an `approves` edge |
+| "Who answers for this if it goes wrong?" (pick a role) | `accountable-for` edge, Role → Task |
 
 ## Choosing the next card
 

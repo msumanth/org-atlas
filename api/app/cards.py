@@ -27,7 +27,7 @@ from statistics import mean
 
 from sqlalchemy.orm import Session
 
-from . import analysis, similar, things
+from . import analysis, signoff, similar, things
 from .graph import Graph, answers_of
 from .models import Answer, Edge, Node, Person
 from .seed_import import slug
@@ -83,6 +83,12 @@ BASE = {
     "name_need": 30,
     "name_output": 30,
     "same_thing": 30,
+    "signoff_confirm": 180,  # someone is waiting on this yes or no, as with a handoff
+    "signoff_who": 30,
+    "signoff_limit": 30,
+    "signoff_amount": 30,
+    "signoff_above": 30,
+    "waits": 30,
     "volume_check": 20,       # a cross-check against the log, once the inputs are in
     "pairwise": 10,
     "timed": 5,               # last: it can only be answered while doing the task
@@ -96,7 +102,7 @@ class CardNotAvailable(Exception):
 @dataclass
 class Card:
     key: str
-    kind: str  # "yesno", "select", "pair" (two options, pick one), "text" or "timer" (start and stop a clock)
+    kind: str  # "yesno", "select", "pair" (two options, pick one), "text", "number" or "timer" (start and stop a clock)
     chip: str
     tag: str
     source: str
@@ -107,6 +113,7 @@ class Card:
     why: str = ""  # shown to the person: why this card, now
     options: list[dict] = field(default_factory=list)
     none_label: str = ""  # text cards: the button that means "nothing to add"
+    placeholder: str = ""  # text and number cards: the example shown in the empty box
     max_length: int = 0
 
     def public(self) -> dict:
@@ -423,8 +430,98 @@ def build_cards(g: Graph, person: Person, answers: dict[str, dict],
                     hint="A few words, the way you would say it to a colleague: “invoice”, “signed contract”.",
                     records=f"{rel}: a thing for {t.name}",
                     none_label="Nothing else",
+                    placeholder="For example: invoice",
                     max_length=things.NAME_MAX,
                 ), t, ready=True)
+
+    # --- sign-offs: who gives them, up to what amount, and what waits for them ---------------
+    for d in signoff.decisions(g):
+        t = signoff.task_of(g, d)
+        dept = g.props(t.id).get("department", "")
+        approvers = signoff.role_edges(g, "approves", d.id)
+        if t.id in mine and not _disowned(g, role, person, answers, t) \
+                and not any(e.status in ("one_side", "confirmed") for e in approvers):
+            add(Card(
+                key=f"signoff_who|{d.id}",
+                kind="select",
+                chip=dept,
+                tag="Sign-off",
+                source=f"People who do “{t.name}” say it has to be signed off.",
+                question=f"Who signs off “{t.name}”?",
+                hint="Pick the role, not the person. Skip it if no one role does.",
+                records=f"approves: a role and {t.name}",
+                options=signoff.role_options(g, role, t.id),
+            ), t, ready=True)
+        for e in approvers:
+            if e.src != role.id:
+                continue
+            mine_said = person.id in e.props.get("answers", {})
+            if e.status == "one_side" and not mine_said:
+                add(Card(
+                    key=f"signoff_confirm|{d.id}|{role.id}",
+                    kind="yesno",
+                    chip=role.props.get("department", ""),
+                    tag="Confirm a sign-off",
+                    source=f"Someone who does “{t.name}” named your role.",
+                    question=f"Your role, {role.name}, signs off “{t.name}”. Is that right?",
+                    hint="Yes if someone in your role may give that sign-off today. No if not.",
+                    records=f"approves: {role.name} and {t.name}",
+                ))
+            if e.status != "confirmed":
+                continue
+            limit_said = e.props.get("limit_answers", {})
+            if person.id not in limit_said and not _settled(limit_said, person.id):
+                add(Card(
+                    key=f"signoff_limit|{d.id}|{role.id}",
+                    kind="yesno",
+                    chip=role.props.get("department", ""),
+                    tag="Sign-off",
+                    source=f"Your role signs off “{t.name}”.",
+                    question=f"Is there an amount above which you may not sign off “{t.name}”?",
+                    hint="Yes if there is a set limit. No if you may sign off any amount.",
+                    records=f"limit: {role.name} on {t.name}",
+                ), t, limit_said, ready=True)
+            if limit_said.get(person.id) is True:
+                add(Card(
+                    key=f"signoff_amount|{d.id}|{role.id}",
+                    kind="number",
+                    chip=role.props.get("department", ""),
+                    tag="Sign-off",
+                    source=f"You said there is a limit on what you may sign off for “{t.name}”.",
+                    question="What is that amount?",
+                    hint="The exact figure, numbers only.",
+                    placeholder="For example: 10000",
+                    records=f"limit amount: {role.name} on {t.name}",
+                ), t, ready=True)
+                if not any(o.props.get("above") == role.id for o in approvers):
+                    add(Card(
+                        key=f"signoff_above|{d.id}|{role.id}",
+                        kind="select",
+                        chip=role.props.get("department", ""),
+                        tag="Sign-off",
+                        source=f"You said there is a limit on what you may sign off for “{t.name}”.",
+                        question=f"Who signs off “{t.name}” above your limit?",
+                        hint="Pick the role, not the person. Skip it if nobody may.",
+                        records=f"approves above the limit: a role and {t.name}",
+                        options=signoff.role_options(g, role, t.id, leave_out={role.id}),
+                    ), t, ready=True)
+        for h in g.handoffs_out(t.id):
+            nxt = g.nodes[h.dst]
+            if h.status == "disputed" or nxt.id not in mine or nxt.id == t.id or _disowned(g, role, person, answers, nxt):
+                continue
+            votes = things.votes(g, "gates", nxt.id, d.id)
+            if person.id in votes or _settled(votes, person.id):
+                continue
+            add(Card(
+                key=f"waits|{d.id}|{nxt.id}",
+                kind="yesno",
+                chip=g.props(nxt.id).get("department", ""),
+                tag="Sign-off",
+                source=f"“{t.name}” comes before your work, and it has to be signed off.",
+                question=f"Does “{nxt.name}” have to wait until “{t.name}” is signed off?",
+                hint="Yes if you may not start without that sign-off. No if you can start anyway.",
+                records=f"gates: sign-off on {t.name} and {nxt.name}",
+            ), nxt, votes, ready=True)
 
     # --- two names that may be one thing ---------------------------------------------------
     for a, b in things.look_alike_pairs(g):
@@ -661,6 +758,8 @@ def _write_rubric(session, g, person, parts, value) -> str:
     votes = {**all_votes.get(prop, {}), person.id: value}
     all_votes[prop] = votes
     task.props = {**task.props, "rubric_answers": all_votes, prop: _majority(votes)}
+    if prop == "sign_off_required":
+        signoff.sync(session, g)  # a Decision stands beside the task exactly while this is settled as yes
     return f"{prop.replace('_', ' ')} on {task.name}"
 
 
@@ -728,6 +827,37 @@ def _write_same_thing(session, g, person, parts, value) -> str:
     return f"same-as: {g.nodes[first].name} and {g.nodes[second].name} ({wording[edge.status]})"
 
 
+def _write_signoff_who(session, g, person, parts, value) -> str:
+    signoff.name_role(session, g, person, "approves", value, parts[1])
+    return f"who signs off {signoff.task_of(g, g.nodes[parts[1]]).name}"
+
+
+def _write_signoff_confirm(session, g, person, parts, value) -> str:
+    signoff.answer_role(session, g, person, "approves", parts[2], parts[1], value)
+    return f"who signs off {signoff.task_of(g, g.nodes[parts[1]]).name}"
+
+
+def _write_signoff_limit(session, g, person, parts, value) -> str:
+    signoff.say_limit(g, person, parts[2], parts[1], value)
+    return f"limit on signing off {signoff.task_of(g, g.nodes[parts[1]]).name}"
+
+
+def _write_signoff_amount(session, g, person, parts, value) -> str:
+    signoff.say_amount(g, person, parts[2], parts[1], value)
+    # The figure is said back, so a slip of the finger is seen at once.
+    return f"a limit of {value:,} on signing off {signoff.task_of(g, g.nodes[parts[1]]).name}"
+
+
+def _write_signoff_above(session, g, person, parts, value) -> str:
+    signoff.name_role(session, g, person, "approves", value, parts[1], above=parts[2])
+    return f"who signs off {signoff.task_of(g, g.nodes[parts[1]]).name} above the limit"
+
+
+def _write_waits(session, g, person, parts, value) -> str:
+    things.cast(session, g, person, "gates", parts[2], parts[1], value)
+    return f"whether {g.nodes[parts[2]].name} waits for a sign-off"
+
+
 def _write_missing_task(session, g, person, parts, value) -> str:
     role = g.nodes[person.role_id]
     task_id = slug("task", value)
@@ -763,6 +893,12 @@ WRITERS = {
     "name_need": _write_named_thing,
     "name_output": _write_named_thing,
     "same_thing": _write_same_thing,
+    "signoff_who": _write_signoff_who,
+    "signoff_confirm": _write_signoff_confirm,
+    "signoff_limit": _write_signoff_limit,
+    "signoff_amount": _write_signoff_amount,
+    "signoff_above": _write_signoff_above,
+    "waits": _write_waits,
 }
 
 
@@ -803,6 +939,8 @@ def apply_answer(session: Session, person: Person, card_key: str, value, skip: b
             if not isinstance(value, str):
                 raise ValueError("this card needs some text")
             value = _clean_task_name(g, person, value) if parts[0] == "missing_task" else things.clean_name(value)
+        elif card.kind == "number":
+            value = signoff.clean_amount(value)
         elif card.kind == "timer":
             if isinstance(value, bool) or not isinstance(value, (int, float)):
                 raise ValueError("this card needs a time in minutes")

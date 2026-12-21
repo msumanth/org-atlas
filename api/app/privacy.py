@@ -13,7 +13,7 @@ from statistics import mean
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import things
+from . import signoff, things
 from .cards import _majority, longer_than_status, same_as_status
 from .graph import Graph
 from .models import Acknowledgement, Answer, Edge, Invite, Node, Person, SessionToken
@@ -33,6 +33,7 @@ def export_person(session: Session, person: Person) -> dict:
                              if n.props.get("reported_by") == person.id],
         "things_they_named": [n.name for n in session.scalars(select(Node).where(Node.type == "artifact"))
                               if n.props.get("reported_by") == person.id],
+        "roles_they_named": signoff.named_by(Graph(session), person.id),
         "handoffs_they_reported": [f"{e.src} to {e.dst}" for e in session.scalars(select(Edge).where(Edge.type == "hands_off_to"))
                                    if e.reported_by == person.id],
     }
@@ -126,9 +127,11 @@ def forget_person(session: Session, person: Person) -> dict:
     # What tasks need and produce, and which sign-offs they wait for: votes on edges that only
     # exist while somebody says yes.
     touched += things.forget(session, g, pid)
+    # Roles they named or spoke for, and the Decisions that hang on their sign-off answers.
+    touched += signoff.forget(session, g, pid)
 
     for edge in list(g.edges):
-        if things.owns(g, edge):
+        if things.owns(g, edge) or signoff.owns(edge):
             continue
         votes = edge.props.get("answers")
         mine = isinstance(votes, dict) and pid in votes

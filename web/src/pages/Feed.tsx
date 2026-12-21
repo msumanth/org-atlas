@@ -27,6 +27,14 @@ function writeTimer(timer: Running | null) {
   }
 }
 
+/** A typed amount as a number, or null while it is not one. Reads "10000", "10,000", "10 000", "10.000" and "1,234.50" or "1.234,50". */
+function parseAmount(typed: string): number | null {
+  const match = /^(\d{1,3}(?:[ ,.'\u00a0]?\d{3})*)(?:[.,](\d{1,2}))?$/.exec(typed.trim());
+  if (!match) return null;
+  const value = Number(`${match[1].replace(/\D/g, "")}.${match[2] ?? "0"}`);
+  return value > 0 ? value : null;
+}
+
 function clock(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000));
   const hours = Math.floor(seconds / 3600);
@@ -126,6 +134,7 @@ function Cards() {
 
   const card = state?.card ?? null;
   const timing = card?.kind === "timer" && running?.key === card.key ? running : null;
+  const amount = parseAmount(text);
 
   const stopTimer = () => {
     writeTimer(null);
@@ -256,14 +265,36 @@ function Cards() {
                   }}
                 >
                   <input
-                    aria-label="Name of the task"
+                    aria-label="Your answer"
                     value={text}
                     maxLength={card.max_length || undefined}
                     onChange={(e) => setText(e.target.value)}
-                    placeholder="For example: chase late deliveries"
+                    placeholder={card.placeholder || "For example: chase late deliveries"}
                   />
                   <button type="submit" className="primary" disabled={busy || !text.trim()}>
                     Add it
+                  </button>
+                </form>
+              )}
+              {card.kind === "number" && (
+                <form
+                  className="options"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (amount !== null) void send(amount);
+                  }}
+                >
+                  <input
+                    aria-label="The amount"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={text}
+                    maxLength={20}
+                    onChange={(e) => setText(e.target.value)}
+                    placeholder={card.placeholder}
+                  />
+                  <button type="submit" className="primary" disabled={busy || amount === null}>
+                    Save it
                   </button>
                 </form>
               )}

@@ -1,8 +1,9 @@
 export type Card = {
   key: string;
-  kind: "yesno" | "select" | "pair" | "text" | "timer";
+  kind: "yesno" | "select" | "pair" | "text" | "number" | "timer";
   why: string;
   none_label: string;
+  placeholder: string;
   max_length: number;
   chip: string;
   tag: string;

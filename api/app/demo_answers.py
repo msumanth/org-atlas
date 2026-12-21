@@ -15,6 +15,7 @@ from sqlalchemy import select
 from . import cards, things
 from .db import SessionLocal
 from .models import Person
+from .seed_import import slug
 
 NEXT_STEP = {
     "Send approved PO list": "task:match-invoice-to-po",
@@ -67,6 +68,14 @@ PRODUCES = {
 DISAGREES = ("chen", "needs", "Match invoice to PO", "Approved PO list")
 # The one thing somebody types, because nothing suggested fits.
 TYPED = {("priya", "name_need", "Raise purchase order"): "Purchase request"}
+# Who signs off the three tasks that need it. Two managers name their own role, which settles it.
+# The treasury analyst names the finance manager, who never gets to that card: one sign-off left
+# waiting on purpose. One approver has a limit and names who signs off above it; that role agrees
+# and has no limit of its own.
+SIGNS_OFF = {"Approve purchase order": "Procurement manager", "Approve payment run": "Finance manager",
+             "Release payment": "Finance manager"}
+LIMITS = {("maria", "Approve purchase order"): 10000}
+ABOVE = {("maria", "Approve purchase order"): "Finance manager"}
 RUBRIC_ORDER = ["structured_inputs", "explicit_rules", "needs_judgment", "sign_off_required", "error_tolerant"]
 STOP = object()
 
@@ -110,6 +119,20 @@ def choose(person: Person, card: cards.Card, names: dict[str, str]):
     if rule in ("name_need", "name_output"):
         return TYPED.get((person.id, rule, task))  # None is "Nothing else"
     if rule == "same_thing":
+        return True
+    if rule.startswith("signoff_") or rule == "waits":
+        task = names.get(rest[0].replace("decision:", "task:", 1), "")  # the task the sign-off belongs to
+    if rule == "signoff_who":
+        return slug("role", SIGNS_OFF[task])
+    if rule == "signoff_confirm":
+        return True
+    if rule == "signoff_limit":
+        return (person.id, task) in LIMITS
+    if rule == "signoff_amount":
+        return LIMITS[(person.id, task)]
+    if rule == "signoff_above":
+        return slug("role", ABOVE[(person.id, task)])
+    if rule == "waits":
         return True
     return STOP
 
